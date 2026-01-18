@@ -1,0 +1,3076 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Танковая Битва: EVO ULTIMATE</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@400;700&display=swap');
+        body { margin: 0; overflow: hidden; background-color: #050505; font-family: 'Roboto', sans-serif; user-select: none; }
+        canvas { display: block; cursor: crosshair; }
+        .orbitron { font-family: 'Orbitron', sans-serif; }
+        .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        .pointer-auto { pointer-events: auto; }
+        .glass {
+        background: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+        10%, 90% { transform: translate3d(-1px, 0, 0); }
+        20%, 80% { transform: translate3d(2px, 0, 0); }
+        30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+        40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        .bar-transition { transition: width 0.3s ease-out; }
+        #damage-overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: radial-gradient(circle, transparent 40%, rgba(220, 38, 38, 0.5) 100%);
+        opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 5;
+        }
+        #flash-overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: white; opacity: 0; pointer-events: none; transition: opacity 0.1s; z-index: 6;
+        }
+        .btn-action {
+        transition: all 0.2s;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: bold;
+        }
+        .btn-action:hover { transform: scale(1.05); filter: brightness(1.2); }
+        .btn-action:active { transform: scale(0.95); }
+        .boss-health-bar {
+        position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+        width: 60%; max-width: 600px; z-index: 20; display: none;
+        }
+        .boss-name {
+        position: fixed; top: 55px; left: 50%; transform: translateX(-50%);
+        color: #ef4444; font-size: 14px; font-weight: bold; text-transform: uppercase;
+        letter-spacing: 2px; z-index: 20; display: none;
+        }
+        .minimap {
+        position: fixed; bottom: 20px; right: 20px;
+        width: 150px; height: 150px; border: 2px solid #475569;
+        border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.5);
+        z-index: 15;
+        }
+        /* Shop styles */
+        .shop-screen {
+        display: none;
+        }
+        .shop-category {
+        display: none;
+        }
+        .shop-category.active {
+        display: block;
+        }
+        .shop-item {
+        transition: all 0.3s ease;
+        border: 2px solid transparent;
+        }
+        .shop-item:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        border-color: rgba(255, 255, 255, 0.3);
+        }
+        .shop-item.owned {
+        opacity: 0.6;
+        border-color: rgba(34, 197, 94, 0.5);
+        }
+        .shop-item.unavailable {
+        opacity: 0.4;
+        }
+        .shop-item.premium {
+        border: 2px solid #fbbf24;
+        box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+        }
+        .credits-display {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: rgba(0,0,0,0.7);
+        padding: 10px 15px;
+        border-radius: 10px;
+        color: gold;
+        font-weight: bold;
+        z-index: 100;
+        }
+        .flag-warning {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(100, 0, 0, 0.8);
+        color: #fbbf24;
+        padding: 15px 30px;
+        border-radius: 10px;
+        font-family: 'Orbitron', sans-serif;
+        font-weight: bold;
+        font-size: 20px;
+        text-align: center;
+        border: 2px solid #ef4444;
+        z-index: 100;
+        display: none;
+        }
+        .capture-point {
+        position: absolute;
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        border: 3px solid #ccc;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        color: white;
+        pointer-events: none;
+        z-index: 5;
+        }
+        .capture-point.player {
+        background: rgba(34, 197, 94, 0.6);
+        border-color: #22c55e;
+        }
+        .capture-point.enemy {
+        background: rgba(239, 68, 68, 0.6);
+        border-color: #ef4444;
+        }
+        .flag {
+        position: absolute;
+        width: 30px;
+        height: 30px;
+        font-size: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 10;
+        }
+        .flag.player {
+        color: #22c55e;
+        }
+        .flag.enemy {
+        color: #ef4444;
+        }
+        .shop-level {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: rgba(34, 197, 94, 0.3);
+        color: #22c55e;
+        font-size: 12px;
+        text-align: center;
+        line-height: 20px;
+        margin-left: 5px;
+        }
+        .shop-upgrade {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #fbbf24;
+        font-weight: bold;
+        }
+        .shop-stats {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+        font-size: 12px;
+        }
+        .shop-stat {
+        color: #94a8d1;
+        }
+        .upgrade-level {
+        display: inline-block;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: rgba(59, 130, 246, 0.3);
+        color: #3b82f6;
+        font-size: 12px;
+        text-align: center;
+        line-height: 24px;
+        margin-left: 5px;
+        font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div id="damage-overlay"></div>
+<div id="flash-overlay"></div>
+<div id="credits-display" class="credits-display">Кредиты: <span id="credits-value">0</span></div>
+<div id="flag-warning" class="flag-warning">
+    ⚠️ СНАЧАЛА ВЕРНИТЕ СВОЙ ФЛАГ! ⚠️
+</div>
+<!-- HUD -->
+<div id="hud" class="ui-layer flex flex-col justify-between p-6 opacity-0 transition-opacity duration-500">
+    <div class="flex justify-between items-start">
+        <div class="glass p-4 rounded-xl w-72 shadow-2xl">
+            <div class="flex justify-between items-end mb-1">
+                <span class="text-red-400 font-bold text-xs uppercase orbitron">Здоровье</span>
+                <span class="text-white text-xs"><span id="hp-val">100</span> / <span id="max-hp-val">100</span></span>
+            </div>
+            <div class="h-3 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
+                <div id="hp-bar" class="h-full bg-gradient-to-r from-red-600 to-red-400 bar-transition"
+                     style="width: 100%"></div>
+            </div>
+            <div class="flex justify-between items-end mt-4 mb-1">
+                <span class="text-blue-400 font-bold text-xs uppercase orbitron">Опыт</span>
+                <span class="text-white text-xs">LVL <span id="level-val">1</span></span>
+            </div>
+            <div class="h-2 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
+                <div id="xp-bar" class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 bar-transition"
+                     style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between items-end mt-4 mb-1">
+                <span class="text-yellow-400 font-bold text-xs uppercase orbitron">Рывок</span>
+            </div>
+            <div class="h-1.5 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
+                <div id="dash-bar" class="h-full bg-gradient-to-r from-yellow-600 to-yellow-400 bar-transition"
+                     style="width: 100%"></div>
+            </div>
+        </div>
+        <div class="flex flex-col items-end gap-2">
+            <div class="glass px-6 py-2 rounded-full shadow-lg">
+                <span class="text-yellow-400 orbitron text-xl font-bold" id="score-val">000000</span>
+            </div>
+            <div class="glass px-4 py-2 rounded-lg text-sm">
+                <span class="text-gray-400">ВОЛНА:</span>
+                <span class="text-white font-bold" id="wave-val">1</span>
+            </div>
+            <div id="powerup-indicators" class="flex flex-col gap-2 mt-2"></div>
+        </div>
+    </div>
+    <div class="flex justify-center mb-4">
+        <div class="glass px-4 py-2 rounded-lg text-sm text-gray-400 orbitron border border-gray-800">
+            🎯 ЦЕЛЬ: <span id="target-val" class="text-white">5</span> ВРАГОВ
+        </div>
+    </div>
+</div>
+<!-- Boss UI -->
+<div id="boss-name" class="boss-name orbitron">⚠️ БОСС ПРИБЛИЖАЕТСЯ</div>
+<div id="boss-health" class="boss-health-bar glass p-3 rounded-xl">
+    <div class="h-4 bg-gray-900 rounded-full overflow-hidden border border-red-900">
+        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-600 to-orange-500 bar-transition"
+             style="width: 100%"></div>
+    </div>
+</div>
+<!-- Minimap -->
+<canvas id="minimap" class="minimap"></canvas>
+<!-- Screens -->
+<div id="ui-container" class="ui-layer flex items-center justify-center">
+    <!-- Start Screen -->
+    <div id="start-screen"
+         class="glass pointer-auto p-10 rounded-3xl text-center max-w-2xl shadow-2xl border border-white/10">
+        <h1 class="text-6xl font-black mb-2 text-transparent bg-clip-text bg-gradient-to-b from-yellow-300 via-orange-500 to-red-600 orbitron">
+            TANK EVO</h1>
+        <p class="text-gray-400 mb-6 uppercase tracking-widest text-sm">Ultimate Combat Simulator</p>
+        <div class="grid grid-cols-2 gap-3 text-left mb-6 text-sm">
+            <div class="bg-white/5 p-3 rounded-xl">
+                <p class="text-yellow-500 font-bold mb-1 text-xs uppercase">Движение</p>
+                <p class="text-white">WASD / Стрелки</p>
+            </div>
+            <div class="bg-white/5 p-3 rounded-xl">
+                <p class="text-yellow-500 font-bold mb-1 text-xs uppercase">Огонь</p>
+                <p class="text-white">ЛКМ - Авто</p>
+            </div>
+            <div class="bg-white/5 p-3 rounded-xl">
+                <p class="text-yellow-500 font-bold mb-1 text-xs uppercase">Рывок</p>
+                <p class="text-white">SHIFT (уворачивайся!)</p>
+            </div>
+            <div class="bg-white/5 p-3 rounded-xl">
+                <p class="text-yellow-500 font-bold mb-1 text-xs uppercase">Бонусы</p>
+                <p class="text-white">Собирай ящики</p>
+            </div>
+            <div class="bg-white/5 p-3 rounded-xl">
+                <p class="text-yellow-500 font-bold mb-1 text-xs uppercase">Мины</p>
+                <p class="text-white">Клавиша E (если куплено)</p>
+            </div>
+            <div class="bg-white/5 p-3 rounded-xl">
+                <p class="text-yellow-500 font-bold mb-1 text-xs uppercase">Флаги</p>
+                <p class="text-white">Верните вражеский флаг</p>
+            </div>
+        </div>
+        <div class="bg-white/5 rounded-xl p-4 mb-6 text-left">
+            <p class="text-orange-400 font-bold mb-2 text-xs uppercase">🎮 Режимы:</p>
+            <div class="grid grid-cols-1 gap-2 text-xs text-gray-300">
+                <span>🔫 Выживание - уничтожай врагов</span>
+                <span>🎯 Захват точек - удерживай территории</span>
+                <span>🚩 Захват флага - верни вражеский флаг</span>
+            </div>
+        </div>
+        <div class="bg-white/5 rounded-xl p-4 mb-6 text-left">
+            <p class="text-red-400 font-bold mb-2 text-xs uppercase">👾 Враги:</p>
+            <div class="grid grid-cols-2 gap-2 text-xs text-gray-300">
+                <span>🔴 Разведчик - быстрый</span>
+                <span>🟤 Тяжёлый - медленный, танк</span>
+                <span>🟣 Снайпер - дальний бой</span>
+                <span>⚫ Турель - стационарная</span>
+                <span>🔵 Призыватель - создаёт миньонов</span>
+                <span>💥 Разрушитель - ближний бой</span>
+                <span>👹 БОСС - каждые 5 волн</span>
+                <span>💣 Инженер - устанавливает мины</span>
+            </div>
+        </div>
+        <button onclick="selectMode('survival')"
+                class="btn-action pointer-auto w-full py-4 bg-gradient-to-r from-yellow-500 to-orange-600 text-white rounded-xl shadow-lg shadow-orange-900/30 text-lg orbitron">
+            ВЫЖИВАНИЕ
+        </button>
+        <button onclick="selectMode('capture')"
+                class="btn-action pointer-auto w-full py-3 mt-2 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-900/30 text-lg orbitron">
+            ЗАХВАТ ТОЧЕК
+        </button>
+        <button onclick="selectMode('flag')"
+                class="btn-action pointer-auto w-full py-3 mt-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl shadow-lg shadow-emerald-900/30 text-lg orbitron">
+            ЗАХВАТ ФЛАГА
+        </button>
+        <button onclick="openShop()"
+                class="btn-action pointer-auto w-full py-3 mt-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl shadow-lg shadow-emerald-900/30 text-lg orbitron">
+            МАГАЗИН
+        </button>
+    </div>
+    <!-- Upgrade Screen -->
+    <div id="upgrade-screen"
+         class="glass pointer-auto p-8 rounded-3xl text-center max-w-3xl hidden shadow-2xl border border-green-500/20">
+        <h2 class="text-4xl font-bold mb-2 text-green-400 orbitron">LEVEL UP!</h2>
+        <p class="text-gray-400 mb-6">Выберите модуль для интеграции:</p>
+        <div id="upgrade-options" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Dynamic buttons -->
+        </div>
+    </div>
+    <!-- Game Over Screen -->
+    <div id="game-over-screen"
+         class="glass pointer-auto p-12 rounded-3xl text-center max-w-md hidden shadow-2xl border border-red-500/20">
+        <h2 class="text-5xl font-bold mb-2 text-red-500 orbitron">MISSION FAILED</h2>
+        <p class="text-gray-400 mb-6">Ваша броня была пробита.</p>
+        <div class="bg-black/40 p-6 rounded-2xl mb-8">
+            <div class="text-sm text-gray-500 uppercase mb-1">Итоговый счет</div>
+            <div class="text-4xl text-white font-bold orbitron mb-4" id="final-score">0</div>
+            <div class="text-sm text-gray-500 uppercase mb-1">Достигнутый уровень</div>
+            <div class="text-2xl text-white font-bold orbitron mb-4" id="final-level">1</div>
+            <div class="text-sm text-gray-500 uppercase mb-1">Врагов уничтожено</div>
+            <div class="text-xl text-white font-bold orbitron" id="final-kills">0</div>
+        </div>
+        <button onclick="location.reload()"
+                class="btn-action w-full py-4 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-xl shadow-lg text-lg orbitron">
+            Вернуться на базу
+        </button>
+    </div>
+    <!-- Shop Screen -->
+    <div id="shop-screen"
+         class="glass pointer-auto p-8 rounded-3xl text-center max-w-4xl hidden shadow-2xl border border-blue-500/20">
+        <h2 class="text-4xl font-bold mb-6 text-blue-400 orbitron">МАГАЗИН УЛУЧШЕНИЙ</h2>
+        <div class="flex justify-center mb-6">
+            <button id="cat-weapons"
+                    class="btn-action mx-2 px-4 py-2 bg-gradient-to-r from-red-500 to-orange-600 text-white rounded-lg orbitron">
+                ОРУЖИЕ
+            </button>
+            <button id="cat-defense"
+                    class="btn-action mx-2 px-4 py-2 bg-gradient-to-r from-blue-500 to-cyan-600 text-white rounded-lg orbitron">
+                ЗАЩИТА
+            </button>
+            <button id="cat-mobility"
+                    class="btn-action mx-2 px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-lg orbitron">
+                МОБИЛЬНОСТЬ
+            </button>
+            <button id="cat-special"
+                    class="btn-action mx-2 px-4 py-2 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-lg orbitron">
+                СПЕЦИАЛЬНОЕ
+            </button>
+        </div>
+        <div id="shop-categories" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Weapons category -->
+            <div id="weapons-cat" class="shop-category active">
+                <h3 class="text-xl font-bold mb-4 text-red-400 orbitron">ОРУЖИЕ</h3>
+                <div id="weapons-list" class="space-y-3">
+                    <!-- Will be populated by script -->
+                </div>
+            </div>
+            <!-- Defense category -->
+            <div id="defense-cat" class="shop-category">
+                <h3 class="text-xl font-bold mb-4 text-blue-400 orbitron">ЗАЩИТА</h3>
+                <div id="defense-list" class="space-y-3">
+                    <!-- Will be populated by script -->
+                </div>
+            </div>
+            <!-- Mobility category -->
+            <div id="mobility-cat" class="shop-category">
+                <h3 class="text-xl font-bold mb-4 text-green-400 orbitron">МОБИЛЬНОСТЬ</h3>
+                <div id="mobility-list" class="space-y-3">
+                    <!-- Will be populated by script -->
+                </div>
+            </div>
+            <!-- Special category -->
+            <div id="special-cat" class="shop-category">
+                <h3 class="text-xl font-bold mb-4 text-purple-400 orbitron">СПЕЦИАЛЬНОЕ</h3>
+                <div id="special-list" class="space-y-3">
+                    <!-- Will be populated by script -->
+                </div>
+            </div>
+        </div>
+        <button onclick="closeShop()"
+                class="btn-action w-full mt-6 py-3 bg-gradient-to-r from-gray-600 to-gray-800 text-white rounded-xl shadow-lg text-lg orbitron">
+            ВЕРНУТЬСЯ
+        </button>
+    </div>
+</div>
+<canvas id="gameCanvas"></canvas>
+<script>
+    /**
+    * ADVANCED AUDIO ENGINE
+    * Procedural sound generation with rich effects
+    */
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Master volume
+    const masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.3;
+    masterGain.connect(audioCtx.destination);
+    const playSound = (type, param = 1) => {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    if (type === 'shoot') {
+    // Rich shoot sound with decay
+    const osc = audioCtx.createOscillator();
+    const noise = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(180 * param, now);
+    osc.frequency.exponentialRampToValueAtTime(40, now + 0.15);
+    noise.type = 'square';
+    noise.frequency.setValueAtTime(80, now);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2000, now);
+    filter.frequency.exponentialRampToValueAtTime(200, now + 0.15);
+    osc.connect(filter);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+    osc.start();
+    noise.start();
+    osc.stop(now + 0.15);
+    noise.stop(now + 0.15);
+    } else if (type === 'explosion') {
+    // Deep explosion with layered noise
+    const duration = 0.6;
+    const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * duration, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < buffer.length; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / buffer.length, 2);
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3000 * param, now);
+    filter.frequency.exponentialRampToValueAtTime(50, now + duration);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.8 * param, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    noise.start();
+    noise.stop(now + duration);
+    } else if (type === 'pickup') {
+    // Magical pickup sound
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(400, now);
+    osc1.frequency.setValueAtTime(600, now + 0.1);
+    osc1.frequency.setValueAtTime(1000, now + 0.2);
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(800, now);
+    osc2.frequency.setValueAtTime(1200, now + 0.15);
+    const gain1 = audioCtx.createGain();
+    gain1.gain.setValueAtTime(0.15, now);
+    gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+    osc1.connect(gain1);
+    osc2.connect(gain1);
+    gain1.connect(masterGain);
+    osc1.start();
+    osc2.start();
+    osc1.stop(now + 0.25);
+    osc2.stop(now + 0.25);
+    } else if (type === 'dash') {
+    // Whoosh sound
+    const noise = audioCtx.createOscillator();
+    noise.type = 'sawtooth';
+    noise.frequency.setValueAtTime(100, now);
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(500, now);
+    filter.frequency.exponentialRampToValueAtTime(100, now + 0.3);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    noise.start();
+    noise.stop(now + 0.3);
+    } else if (type === 'hit') {
+    // Impact sound
+    const osc = audioCtx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(200, now);
+    osc.frequency.exponentialRampToValueAtTime(50, now + 0.1);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start();
+    osc.stop(now + 0.1);
+    } else if (type === 'levelup') {
+    // Level up fanfare
+    [0, 0.1, 0.2].forEach((delay, i) => {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523 + i * 100, now + delay);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.2, now + delay);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.4);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(now + delay);
+    osc.stop(now + delay + 0.4);
+    });
+    } else if (type === 'boss_warning') {
+    // Ominous boss sound
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(80, now);
+    osc.frequency.setValueAtTime(60, now + 0.3);
+    osc.frequency.setValueAtTime(80, now + 0.6);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 1);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start();
+    osc.stop(now + 1);
+    } else if (type === 'shield_hit') {
+    // Shield reflection sound
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, now);
+    osc.frequency.exponentialRampToValueAtTime(200, now + 0.15);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start();
+    osc.stop(now + 0.15);
+    } else if (type === 'cash') {
+    // Cash pickup sound
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(500, now);
+    osc.frequency.setValueAtTime(600, now + 0.1);
+    osc.frequency.setValueAtTime(700, now + 0.2);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start();
+    osc.stop(now + 0.3);
+    }
+    };
+    /**
+    * GAME SAVE SYSTEM
+    */
+    const GameSave = {
+    save: function(data) {
+    try {
+    localStorage.setItem('tankEvoSave', JSON.stringify(data));
+    console.log("Игра сохранена:", data);
+    } catch (e) {
+    console.error("Ошибка сохранения в localStorage:", e);
+    // Fallback to IndexedDB
+    this.saveIndexedDB(data);
+    }
+    },
+    load: function() {
+    try {
+    const saved = localStorage.getItem('tankEvoSave');
+    if (saved) {
+    const data = JSON.parse(saved);
+    console.log("Игра загружена:", data);
+    return data;
+    }
+    } catch (e) {
+    console.error("Ошибка загрузки из localStorage:", e);
+    // Fallback to IndexedDB
+    return this.loadIndexedDB();
+    }
+    return null;
+    },
+    saveIndexedDB: function(data) {
+    try {
+    const request = indexedDB.open('TankEvoDB', 1);
+    request.onupgradeneeded = function(event) {
+    const db = event.target.result;
+    if (!db.objectStoreNames.contains('saves')) {
+    db.createObjectStore('saves', { keyPath: 'id' });
+    }
+    };
+    request.onsuccess = function(event) {
+    const db = event.target.result;
+    const transaction = db.transaction(['saves'], 'readwrite');
+    const store = transaction.objectStore('saves');
+    store.put({ id: 'main',  data });
+    };
+    } catch (e) {
+    console.error("Ошибка сохранения в IndexedDB:", e);
+    }
+    },
+    loadIndexedDB: function() {
+    try {
+    const request = indexedDB.open('TankEvoDB', 1);
+    request.onsuccess = function(event) {
+    const db = event.target.result;
+    const transaction = db.transaction(['saves'], 'readonly');
+    const store = transaction.objectStore('saves');
+    const getRequest = store.get('main');
+    getRequest.onsuccess = function(event) {
+    const result = event.target.result;
+    if (result && result.data) {
+    console.log("Игра загружена из IndexedDB:", result.data);
+    return result.data;
+    }
+    };
+    };
+    } catch (e) {
+    console.error("Ошибка загрузки из IndexedDB:", e);
+    }
+    return null;
+    },
+    validateCredits: function(credits) {
+    // Validate credits value
+    if (typeof credits !== 'number' || isNaN(credits) || credits < 0 || !isFinite(credits)) {
+    console.warn("Неверное значение кредитов, сброс до 0");
+    return 0;
+    }
+    return Math.floor(credits);
+    }
+    };
+    /**
+    * CREDITS SYSTEM
+    */
+    let credits = 0;
+    function addCredits(amount) {
+    if (typeof amount !== 'number' || isNaN(amount)) {
+    console.warn("Неверное значение для добавления кредитов:", amount);
+    return;
+    }
+    credits += Math.floor(amount);
+    credits = Math.max(0, credits); // Ensure non-negative
+    updateCreditsDisplay();
+    saveCredits();
+    playSound('cash');
+    }
+    function saveCredits() {
+    try {
+    GameSave.save({
+    credits: credits,
+    upgrades: purchasedUpgrades,
+    lastSave: Date.now()
+    });
+    } catch (e) {
+    console.error("Ошибка сохранения кредитов:", e);
+    }
+    }
+    function loadCredits() {
+    const saved = GameSave.load();
+    if (saved && typeof saved.credits === 'number') {
+    credits = GameSave.validateCredits(saved.credits);
+    purchasedUpgrades = saved.upgrades || {};
+    updateCreditsDisplay();
+    console.log("Кредиты загружены:", credits);
+    }
+    }
+    function updateCreditsDisplay() {
+    document.getElementById('credits-value').textContent = credits;
+    }
+    /**
+    * SHOP SYSTEM
+    */
+    const upgradeItems = [
+    {
+    id: 'damage',
+    name: '💥 Усиленные заряды',
+    description: '+15% к базовому урону',
+    cost: 500,
+    category: 'weapons',
+    icon: '💥',
+    effect: function() { playerStats.baseDamage *= 1.15; playerStats.damage = playerStats.baseDamage; },
+    maxLevel: 5,
+    currentLevel: 0
+    },
+    {
+    id: 'health',
+    name: '❤️ Укреплённая броня',
+    description: '+30 к базовому здоровью',
+    cost: 600,
+    category: 'defense',
+    icon: '❤️',
+    effect: function() {
+    playerStats.baseMaxHp += 30;
+    playerStats.maxHp = playerStats.baseMaxHp;
+    player.hp = Math.min(player.hp + 30, playerStats.maxHp);
+    },
+    maxLevel: 10,
+    currentLevel: 0
+    },
+    {
+    id: 'speed',
+    name: '⚡ Турбо-двигатель',
+    description: '+12% к базовой скорости',
+    cost: 700,
+    category: 'mobility',
+    icon: '⚡',
+    effect: function() { playerStats.baseSpeed *= 1.12; playerStats.speed = playerStats.baseSpeed; },
+    maxLevel: 5,
+    currentLevel: 0
+    },
+    {
+    id: 'fire_rate',
+    name: '🔥 Быстрая перезарядка',
+    description: '-18% ко времени отката',
+    cost: 800,
+    category: 'weapons',
+    icon: '🔥',
+    effect: function() { playerStats.baseFireRate *= 0.82; playerStats.fireRate = playerStats.baseFireRate; },
+    maxLevel: 5,
+    currentLevel: 0
+    },
+    {
+    id: 'dash_cooldown',
+    name: '💨 Улучшенный рывок',
+    description: '-20% ко времени отката рывка',
+    cost: 900,
+    category: 'mobility',
+    icon: '💨',
+    effect: function() { playerStats.baseDashCooldown *= 0.8; playerStats.dashCooldown = playerStats.baseDashCooldown; },
+    maxLevel: 4,
+    currentLevel: 0
+    },
+    {
+    id: 'bullet_speed',
+    name: '🚀 Снаряды плюс',
+    description: '+15% к скорости снарядов',
+    cost: 1000,
+    category: 'weapons',
+    icon: '🚀',
+    effect: function() { playerStats.baseBulletSpeed *= 1.15; playerStats.bulletSpeed = playerStats.baseBulletSpeed; },
+    maxLevel: 5,
+    currentLevel: 0
+    },
+    {
+    id: 'regeneration',
+    name: '💊 Регенерация',
+    description: 'Восстанавливает 2% здоровья в секунду',
+    cost: 1200,
+    category: 'defense',
+    icon: '💊',
+    effect: function() { playerStats.healthRegen = 0.02; },
+    maxLevel: 3,
+    currentLevel: 0
+    },
+    {
+    id: 'magnet',
+    name: '🧲 Магнит',
+    description: 'Автоматически собирает бонусы в радиусе 200px',
+    cost: 1500,
+    category: 'special',
+    icon: '🧲',
+    effect: function() { playerStats.magnetRange = 200; },
+    maxLevel: 1,
+    currentLevel: 0,
+    premium: true
+    },
+    {
+    id: 'mines',
+    name: '💣 Инженерное снаряжение',
+    description: 'Размещайте мины (клавиша E)',
+    cost: 1800,
+    category: 'special',
+    icon: '💣',
+    effect: function() { activePowerups.mines = Infinity; },
+    maxLevel: 1,
+    currentLevel: 0,
+    premium: true
+    },
+    {
+    id: 'shield',
+    name: '🛡️ Бронированный щит',
+    description: 'Постоянный щит, поглощающий 50% урона',
+    cost: 2500,
+    category: 'defense',
+    icon: '🛡️',
+    effect: function() { activePowerups.shield = Infinity; },
+    maxLevel: 1,
+    currentLevel: 0,
+    premium: true
+    },
+    {
+    id: 'homing',
+    name: '🎯 Самонаводящиеся снаряды',
+    description: 'Пули автоматически следуют за ближайшей целью',
+    cost: 2000,
+    category: 'weapons',
+    icon: '🎯',
+    effect: function() { activePowerups.homing = Infinity; },
+    maxLevel: 1,
+    currentLevel: 0,
+    premium: true
+    },
+    {
+    id: 'special_ammo',
+    name: '🔮 Специальный боезапас',
+    description: 'Постоянный тройной выстрел',
+    cost: 3000,
+    category: 'special',
+    icon: '🔮',
+    effect: function() { activePowerups.tripleShot = Infinity; },
+    maxLevel: 1,
+    currentLevel: 0,
+    premium: true
+    }
+    ];
+    let purchasedUpgrades = {};
+    function openShop() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('shop-screen').classList.remove('hidden');
+    populateShop();
+    updateCreditsDisplay();
+    }
+    function closeShop() {
+    document.getElementById('shop-screen').classList.add('hidden');
+    document.getElementById('start-screen').classList.remove('hidden');
+    }
+    function populateShop() {
+    // Clear existing items
+    document.getElementById('weapons-list').innerHTML = '';
+    document.getElementById('defense-list').innerHTML = '';
+    document.getElementById('mobility-list').innerHTML = '';
+    document.getElementById('special-list').innerHTML = '';
+    // Get current levels from purchased upgrades
+    upgradeItems.forEach(item => {
+    if (purchasedUpgrades[item.id]) {
+    item.currentLevel = purchasedUpgrades[item.id].level || 1;
+    } else {
+    item.currentLevel = 0;
+    }
+    });
+    upgradeItems.forEach(item => {
+    // Calculate cost based on level
+    const levelMultiplier = Math.pow(1.5, item.currentLevel);
+    const displayCost = Math.floor(item.cost * levelMultiplier);
+    const isMaxLevel = item.currentLevel >= item.maxLevel;
+    const isPremium = item.premium || false;
+    // Create shop item element
+    const itemElement = document.createElement('div');
+    itemElement.className = `shop-item glass p-4 rounded-xl border border-white/10 pointer-auto ${isMaxLevel ? 'owned' : ''} ${isPremium ? 'premium' : ''}`;
+    // Build stats display
+    let statsHTML = '';
+    if (item.id === 'damage') {
+    statsHTML = `
+    <div class="shop-stats">
+    <div class="shop-stat">Базовый урон: ${Math.round(playerStats.baseDamage)}</div>
+    <div class="shop-stat">+${Math.round(playerStats.baseDamage * 0.15)}</div>
+    </div>
+    `;
+    } else if (item.id === 'health') {
+    statsHTML = `
+    <div class="shop-stats">
+    <div class="shop-stat">Макс. здоровье: ${playerStats.baseMaxHp}</div>
+    <div class="shop-stat">+30</div>
+    </div>
+    `;
+    } else if (item.id === 'speed') {
+    statsHTML = `
+    <div class="shop-stats">
+    <div class="shop-stat">Скорость: ${playerStats.baseSpeed.toFixed(1)}</div>
+    <div class="shop-stat">+${(playerStats.baseSpeed * 0.12).toFixed(1)}</div>
+    </div>
+    `;
+    } else if (item.id === 'fire_rate') {
+    statsHTML = `
+    <div class="shop-stats">
+    <div class="shop-stat">Задержка выстрела: ${Math.round(playerStats.baseFireRate)}ms</div>
+    <div class="shop-stat">-${Math.round(playerStats.baseFireRate * 0.18)}ms</div>
+    </div>
+    `;
+    } else if (item.id === 'dash_cooldown') {
+    statsHTML = `
+    <div class="shop-stats">
+    <div class="shop-stat">Задержка рывка: ${Math.round(playerStats.baseDashCooldown)}ms</div>
+    <div class="shop-stat">-${Math.round(playerStats.baseDashCooldown * 0.2)}ms</div>
+    </div>
+    `;
+    } else if (item.id === 'bullet_speed') {
+    statsHTML = `
+    <div class="shop-stats">
+    <div class="shop-stat">Скорость пуль: ${playerStats.baseBulletSpeed}</div>
+    <div class="shop-stat">+${Math.round(playerStats.baseBulletSpeed * 0.15)}</div>
+    </div>
+    `;
+    }
+    // Level indicator
+    const levelIndicator = item.currentLevel > 0 ?
+    `<span class="shop-level">${item.currentLevel}</span>` :
+    `<span class="shop-level">0</span>`;
+    // Upgrade indicator
+    const upgradeIndicator = !isMaxLevel && item.currentLevel > 0 ?
+    `<span class="shop-upgrade">УРОВЕНЬ ${item.currentLevel + 1}</span>` : '';
+    itemElement.innerHTML = `
+    <div class="flex items-center justify-between">
+    <div class="text-left">
+    <div class="text-yellow-400 font-bold orbitron flex items-center">
+    ${item.icon} ${item.name} ${levelIndicator}
+    </div>
+    <div class="text-gray-400 text-sm">${item.description}</div>
+    ${statsHTML}
+    </div>
+    <div class="text-right">
+    <div class="text-yellow-400 font-bold">${displayCost} кредитов</div>
+    ${isMaxLevel ? '<div class="text-green-400 text-xs">МАКС. УРОВЕНЬ</div>' : ''}
+    ${upgradeIndicator}
+    ${isPremium ? '<div class="text-fbbf24 text-xs mt-1">ПРЕМИУМ</div>' : ''}
+    </div>
+    </div>
+    `;
+    if (!isMaxLevel) {
+    itemElement.onclick = () => purchaseItem(item);
+    }
+    // Add to appropriate category
+    if (item.category === 'weapons') {
+    document.getElementById('weapons-list').appendChild(itemElement);
+    } else if (item.category === 'defense') {
+    document.getElementById('defense-list').appendChild(itemElement);
+    } else if (item.category === 'mobility') {
+    document.getElementById('mobility-list').appendChild(itemElement);
+    } else if (item.category === 'special') {
+    document.getElementById('special-list').appendChild(itemElement);
+    }
+    });
+    }
+    function purchaseItem(item) {
+    // Calculate dynamic cost based on current level
+    const levelMultiplier = Math.pow(1.5, item.currentLevel);
+    const cost = Math.floor(item.cost * levelMultiplier);
+    if (credits >= cost) {
+    credits -= cost;
+    // Initialize purchased upgrades object for this item if needed
+    if (!purchasedUpgrades[item.id]) {
+    purchasedUpgrades[item.id] = { level: 0 };
+    }
+    // Apply effect
+    item.effect();
+    // Update level
+    purchasedUpgrades[item.id].level = item.currentLevel + 1;
+    item.currentLevel++;
+    updateCreditsDisplay();
+    saveCredits();
+    populateShop(); // Refresh shop UI
+    playSound('levelup');
+    // Special visual effect
+    const flash = document.createElement('div');
+    flash.className = 'fixed inset-0 bg-white opacity-10 pointer-events-none z-50';
+    document.body.appendChild(flash);
+    setTimeout(() => {
+    document.body.removeChild(flash);
+    }, 100);
+    } else {
+    // Not enough credits - visual feedback
+    const creditsDisplay = document.getElementById('credits-value');
+    creditsDisplay.style.color = 'red';
+    setTimeout(() => {
+    creditsDisplay.style.color = 'gold';
+    }, 300);
+    playSound('hit');
+    // Show not enough credits message
+    const message = document.createElement('div');
+    message.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-red-500 text-white px-6 py-3 rounded-lg z-50';
+    message.textContent = 'Недостаточно кредитов!';
+    document.body.appendChild(message);
+    setTimeout(() => {
+    document.body.removeChild(message);
+    }, 1500);
+    }
+    }
+    // Category navigation
+    document.getElementById('cat-weapons').onclick = () => {
+    document.querySelectorAll('.shop-category').forEach(cat => cat.classList.remove('active'));
+    document.getElementById('weapons-cat').classList.add('active');
+    document.getElementById('cat-weapons').classList.add('bg-yellow-500');
+    document.getElementById('cat-defense').classList.remove('bg-blue-500', 'to-cyan-600');
+    document.getElementById('cat-defense').classList.add('bg-blue-500', 'to-cyan-600');
+    document.getElementById('cat-mobility').classList.remove('bg-green-500', 'to-emerald-600');
+    document.getElementById('cat-mobility').classList.add('bg-green-500', 'to-emerald-600');
+    document.getElementById('cat-special').classList.remove('bg-purple-500', 'to-indigo-600');
+    document.getElementById('cat-special').classList.add('bg-purple-500', 'to-indigo-600');
+    };
+    document.getElementById('cat-defense').onclick = () => {
+    document.querySelectorAll('.shop-category').forEach(cat => cat.classList.remove('active'));
+    document.getElementById('defense-cat').classList.add('active');
+    document.getElementById('cat-defense').classList.add('bg-yellow-500');
+    document.getElementById('cat-weapons').classList.remove('bg-yellow-500', 'to-orange-600');
+    document.getElementById('cat-weapons').classList.add('bg-yellow-500', 'to-orange-600');
+    document.getElementById('cat-mobility').classList.remove('bg-green-500', 'to-emerald-600');
+    document.getElementById('cat-mobility').classList.add('bg-green-500', 'to-emerald-600');
+    document.getElementById('cat-special').classList.remove('bg-purple-500', 'to-indigo-600');
+    document.getElementById('cat-special').classList.add('bg-purple-500', 'to-indigo-600');
+    };
+    document.getElementById('cat-mobility').onclick = () => {
+    document.querySelectorAll('.shop-category').forEach(cat => cat.classList.remove('active'));
+    document.getElementById('mobility-cat').classList.add('active');
+    document.getElementById('cat-mobility').classList.add('bg-yellow-500');
+    document.getElementById('cat-weapons').classList.remove('bg-yellow-500', 'to-orange-600');
+    document.getElementById('cat-weapons').classList.add('bg-yellow-500', 'to-orange-600');
+    document.getElementById('cat-defense').classList.remove('bg-blue-500', 'to-cyan-600');
+    document.getElementById('cat-defense').classList.add('bg-blue-500', 'to-cyan-600');
+    document.getElementById('cat-special').classList.remove('bg-purple-500', 'to-indigo-600');
+    document.getElementById('cat-special').classList.add('bg-purple-500', 'to-indigo-600');
+    };
+    document.getElementById('cat-special').onclick = () => {
+    document.querySelectorAll('.shop-category').forEach(cat => cat.classList.remove('active'));
+    document.getElementById('special-cat').classList.add('active');
+    document.getElementById('cat-special').classList.add('bg-yellow-500');
+    document.getElementById('cat-weapons').classList.remove('bg-yellow-500', 'to-orange-600');
+    document.getElementById('cat-weapons').classList.add('bg-yellow-500', 'to-orange-600');
+    document.getElementById('cat-defense').classList.remove('bg-blue-500', 'to-cyan-600');
+    document.getElementById('cat-defense').classList.add('bg-blue-500', 'to-cyan-600');
+    document.getElementById('cat-mobility').classList.remove('bg-green-500', 'to-emerald-600');
+    document.getElementById('cat-mobility').classList.add('bg-green-500', 'to-emerald-600');
+    };
+    /**
+    * CONFIG & STATE
+    */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const minimapCanvas = document.getElementById('minimap');
+    const minimapCtx = minimapCanvas.getContext('2d');
+    // Map size (larger than screen!)
+    const MAP_WIDTH = 5000;
+    const MAP_HEIGHT = 5000;
+    // Camera
+    let camera = { x: 0, y: 0 };
+    let gameRunning = false;
+    let animationId;
+    let lastTime = 0;
+    let shakeAmount = 0;
+    let player;
+    let bullets = [];
+    let enemies = [];
+    let particles = [];
+    let walls = [];
+    let destructibles = [];
+    let powerups = [];
+    let mines = [];
+    let damageNumbers = [];
+    let level = 1;
+    let totalScore = 0;
+    let totalKills = 0;
+    let xp = 0;
+    let xpToNext = 300;
+    let enemiesKilled = 0;
+    let targetKills = 5;
+    let currentGameMode = 'survival'; // 'survival', 'capture', 'flag'
+    // Capture points system
+    let capturePoints = [];
+    let playerCaptureTime = 0;
+    let playerCapturingPoint = null;
+    // Flag system - UPDATED STRUCTURE
+    let flags = {
+    player: {
+    x: MAP_WIDTH / 2 - 100,
+    y: MAP_HEIGHT / 2 - 100,
+    baseX: MAP_WIDTH / 2 - 100,
+    baseY: MAP_HEIGHT / 2 - 100,
+    captured: false,
+    capturedBy: null // null, 'player', or enemy object
+    },
+    enemy: {
+    x: MAP_WIDTH / 2 + 100,
+    y: MAP_HEIGHT / 2 + 100,
+    baseX: MAP_WIDTH / 2 + 100,
+    baseY: MAP_HEIGHT / 2 + 100,
+    captured: false,
+    capturedBy: null
+    }
+    };
+    let playerHasFlag = false;
+    let flagRespawnTimers = { player: 0, enemy: 0 };
+    const playerStats = {
+    baseMaxHp: 100,
+    maxHp: 100,
+    hp: 100,
+    baseDamage: 25,
+    damage: 25,
+    baseSpeed: 3,
+    speed: 3,
+    baseFireRate: 400,
+    fireRate: 400,
+    baseBulletSpeed: 9,
+    bulletSpeed: 9,
+    baseDashCooldown: 2000,
+    dashCooldown: 2000,
+    lastDash: 0,
+    dashDuration: 150,
+    isDashing: false,
+    dashForce: 15,
+    magnetRange: 0,
+    healthRegen: 0, // Per second
+    minesCount: 0 // Track how many mines player has placed
+    };
+    const activePowerups = {
+    doubleShot: 0,
+    tripleShot: 0,
+    shotgun: 0,
+    shield: 0,
+    damageBoost: 0,
+    rapidFire: 0,
+    homing: 0,
+    mines: 0,
+    speedBoost: 0,
+    magnet: 0
+    };
+    // Map biomes for variety
+    const BIOMES = [
+    { name: 'Desert', bg: '#1a1a2e', grid: '#16213e', accent: '#e94560' },
+    { name: 'Arctic', bg: '#0a1628', grid: '#1a2f4a', accent: '#60a5fa' },
+    { name: 'Volcanic', bg: '#1a0a0a', grid: '#2d1a1a', accent: '#f97316' },
+    { name: 'Toxic', bg: '#0a1a0a', grid: '#1a2d1a', accent: '#84cc16' },
+    { name: 'Space', bg: '#0a0a1a', grid: '#1a1a2e', accent: '#a855f7' }
+    ];
+    let currentBiome = BIOMES[0];
+    const keys = {};
+    const mouse = { x: 0, y: 0, down: false, worldX: 0, worldY: 0 };
+    /**
+    * UTILS
+    */
+    const randomRange = (min, max) => Math.random() * (max - min) + min;
+    const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    minimapCanvas.width = 150;
+    minimapCanvas.height = 150;
+    }
+    function worldToScreen(x, y) {
+    return {
+    x: x - camera.x + canvas.width / 2,
+    y: y - camera.y + canvas.height / 2
+    };
+    }
+    function screenToWorld(x, y) {
+    return {
+    x: x + camera.x - canvas.width / 2,
+    y: y + camera.y - canvas.height / 2
+    };
+    }
+    function placeMine() {
+    // Only place mine if player has mine powerup and cooldown is ready
+    if ((activePowerups.mines > Date.now() || activePowerups.mines === Infinity || purchasedUpgrades['mines'])
+        && Date.now() - player.specialCooldown > 500) {
+
+        // Place mine slightly in front of the player
+        const mineAngle = player.turretAngle;
+        const mineX = player.x + Math.cos(mineAngle) * 35;
+        const mineY = player.y + Math.sin(mineAngle) * 35;
+
+        // Check if position is valid (not inside walls)
+        if (!checkWallCollision(mineX, mineY, 15) && dist(mineX, mineY, player.x, player.y) > 40) {
+            mines.push(new Mine(mineX, mineY, player));
+            player.specialCooldown = Date.now();
+            playSound('pickup');
+
+            // Reduce mine count or powerup duration
+            if (activePowerups.mines !== Infinity && activePowerups.mines > 0) {
+                activePowerups.mines -= 3000; // Each mine costs 3 seconds of powerup duration
+                if (activePowerups.mines < Date.now()) {
+                    activePowerups.mines = 0;
+                }
+            }
+            playerStats.minesCount++;
+        }
+    }
+    }
+    // New function to generate flags at random positions
+    function generateFlags() {
+    // Generate player flag position
+    let playerX, playerY;
+    let attempts = 0;
+    do {
+    playerX = randomRange(300, MAP_WIDTH - 300);
+    playerY = randomRange(300, MAP_HEIGHT - 300);
+    attempts++;
+    } while ((checkWallCollision(playerX, playerY, 50) ||
+    dist(playerX, playerY, MAP_WIDTH/2, MAP_HEIGHT/2) < 400) && attempts < 100);
+
+    // Generate enemy flag position - must be far from player flag
+    let enemyX, enemyY;
+    attempts = 0;
+    const minFlagDistance = Math.max(MAP_WIDTH, MAP_HEIGHT) * 0.5; // At least half map size apart
+    do {
+    enemyX = randomRange(300, MAP_WIDTH - 300);
+    enemyY = randomRange(300, MAP_HEIGHT - 300);
+    attempts++;
+    } while ((checkWallCollision(enemyX, enemyY, 50) ||
+    dist(enemyX, enemyY, playerX, playerY) < minFlagDistance ||
+    dist(enemyX, enemyY, MAP_WIDTH/2, MAP_HEIGHT/2) < 400) && attempts < 100);
+
+    // Set flags
+    flags.player.x = playerX;
+    flags.player.y = playerY;
+    flags.player.baseX = playerX;
+    flags.player.baseY = playerY;
+
+    flags.enemy.x = enemyX;
+    flags.enemy.y = enemyY;
+    flags.enemy.baseX = enemyX;
+    flags.enemy.baseY = enemyY;
+
+    flags.player.captured = false;
+    flags.player.capturedBy = null;
+    flags.enemy.captured = false;
+    flags.enemy.capturedBy = null;
+    playerHasFlag = false;
+    }
+    /**
+    * CLASSES
+    */
+    class DamageNumber {
+    constructor(x, y, damage, color = '#fff') {
+    this.x = x;
+    this.y = y;
+    this.damage = damage;
+    this.color = color;
+    this.life = 1.0;
+    this.vy = -2;
+    }
+    update() {
+    this.y += this.vy;
+    this.vy *= 0.95;
+    this.life -= 0.02;
+    }
+    draw() {
+    if (this.life <= 0) return;
+    const pos = worldToScreen(this.x, this.y);
+    ctx.globalAlpha = this.life;
+    ctx.fillStyle = this.color;
+    ctx.font = 'bold 16px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.fillText(Math.round(this.damage), pos.x, pos.y);
+    ctx.globalAlpha = 1;
+    }
+    }
+    class Mine {
+    constructor(x, y, owner) {
+    this.x = x;
+    this.y = y;
+    this.owner = owner;
+    this.radius = 12;
+    this.damage = 60;
+    this.armed = false;
+    this.armTime = 1000;
+    this.blinkPhase = 0;
+    }
+    update(dt) {
+    if (!this.armed) {
+    this.armTime -= dt;
+    if (this.armTime <= 0) this.armed = true;
+    }
+    this.blinkPhase += 0.1;
+    // Check proximity - both enemy and player mines can damage enemies
+    const triggerDistance = this.radius + 25;
+    enemies.forEach(e => {
+    if (dist(this.x, this.y, e.x, e.y) < triggerDistance) {
+    // Don't trigger own mines for enemies
+    if (!(this.owner !== player && e === this.owner)) {
+    this.explode();
+    }
+    }
+    });
+    // Player mines can damage player too (friendly fire)
+    if (this.owner === player && dist(this.x, this.y, player.x, player.y) < triggerDistance) {
+    this.explode();
+    }
+    }
+    explode() {
+    playSound('explosion', 1.5);
+    createExplosion(this.x, this.y, '#ff6b35', 25);
+    // Area damage
+    enemies.forEach(e => {
+    if (dist(this.x, this.y, e.x, e.y) < 100) {
+    e.hp -= this.damage * (1 - dist(this.x, this.y, e.x, e.y) / 100);
+    }
+    });
+    // Damage player if close enough
+    if (this.owner !== player && dist(this.x, this.y, player.x, player.y) < 100) {
+    if (activePowerups.shield < Date.now() && activePowerups.shield !== Infinity) {
+    const damage = this.damage * (1 - dist(this.x, this.y, player.x, player.y) / 100);
+    player.hp -= damage;
+    damageNumbers.push(new DamageNumber(player.x, player.y - 30, damage, '#ef4444'));
+    shakeAmount = 12;
+    const overlay = document.getElementById('damage-overlay');
+    overlay.style.opacity = 1;
+    setTimeout(() => overlay.style.opacity = 0, 120);
+    playSound('hit', 0.6);
+    if (player.hp <= 0) gameOver();
+    updateHUD();
+    } else {
+    playSound('shield_hit');
+    }
+    }
+    // Remove mine
+    const idx = mines.indexOf(this);
+    if (idx > -1) mines.splice(idx, 1);
+    }
+    draw() {
+    const pos = worldToScreen(this.x, this.y);
+    const blink = this.armed ? Math.sin(this.blinkPhase) * 0.5 + 0.5 : 0.3;
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = this.armed ?
+    (this.owner === player ? `rgba(239, 68, 68, ${blink})` : `rgba(59, 130, 246, ${blink})`)
+    : '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Spikes
+    ctx.strokeStyle = '#374151';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * this.radius, Math.sin(angle) * this.radius);
+    ctx.lineTo(Math.cos(angle) * (this.radius + 5), Math.sin(angle) * (this.radius + 5));
+    ctx.stroke();
+    }
+    ctx.restore();
+    }
+    }
+    class Destructible {
+    constructor(x, y, type) {
+    this.x = x;
+    this.y = y;
+    this.type = type;
+    this.hp = type === 'barrel' ? 30 : type === 'crate' ? 50 : 100;
+    this.maxHp = this.hp;
+    this.radius = type === 'barrel' ? 18 : type === 'crate' ? 22 : 30;
+    this.markedForDeletion = false;
+    }
+    takeDamage(amount) {
+    this.hp -= amount;
+    damageNumbers.push(new DamageNumber(this.x, this.y - 20, amount, '#fbbf24'));
+    playSound('hit', 0.5);
+    if (this.hp <= 0) {
+    this.destroy();
+    }
+    }
+    destroy() {
+    this.markedForDeletion = true;
+    playSound('explosion', 0.8);
+    createExplosion(this.x, this.y, this.type === 'barrel' ? '#ff6b35' : '#8b5a2b', 20);
+    // Spawn powerup chance
+    if (Math.random() < 0.3) {
+    spawnPowerup(this.x, this.y);
+    }
+    // Area damage for barrel
+    if (this.type === 'barrel') {
+    enemies.forEach(e => {
+    if (dist(this.x, this.y, e.x, e.y) < 80) {
+    e.hp -= 40;
+    damageNumbers.push(new DamageNumber(e.x, e.y - 20, 40, '#ff6b35'));
+    }
+    });
+    player.hp -= 20;
+    shakeAmount = 15;
+    }
+    }
+    draw() {
+    const pos = worldToScreen(this.x, this.y);
+    if (pos.x < -50 || pos.x > canvas.width + 50 || pos.y < -50 || pos.y > canvas.height + 50) return;
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    if (this.type === 'barrel') {
+    // Explosive barrel
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 12px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('☢️', 0, 5);
+    } else if (this.type === 'crate') {
+    // Wooden crate
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(-this.radius, -this.radius, this.radius * 2, this.radius * 2);
+    ctx.strokeStyle = '#5c3d1e';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-this.radius, -this.radius, this.radius * 2, this.radius * 2);
+    ctx.beginPath();
+    ctx.moveTo(-this.radius, -this.radius);
+    ctx.lineTo(this.radius, this.radius);
+    ctx.moveTo(this.radius, -this.radius);
+    ctx.lineTo(-this.radius, this.radius);
+    ctx.stroke();
+    } else {
+    // Stone wall
+    ctx.fillStyle = '#6b7280';
+    ctx.fillRect(-this.radius, -this.radius, this.radius * 2, this.radius * 2);
+    ctx.fillStyle = '#4b5563';
+    ctx.fillRect(-this.radius + 3, -this.radius + 3, this.radius * 2 - 6, this.radius * 2 - 6);
+    }
+    // Damage cracks
+    const damagePercent = 1 - (this.hp / this.maxHp);
+    if (damagePercent > 0.3) {
+    ctx.strokeStyle = '#1f2937';
+    ctx.lineWidth = 2;
+    const cracks = Math.floor(damagePercent * 5);
+    for (let i = 0; i < cracks; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    const angle = (i / cracks) * Math.PI * 2 + damagePercent;
+    ctx.lineTo(Math.cos(angle) * this.radius * 0.7, Math.sin(angle) * this.radius * 0.7);
+    ctx.stroke();
+    }
+    }
+    ctx.restore();
+    }
+    }
+    class Particle {
+    constructor(x, y, color, size, speed, life) {
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.size = size;
+    this.angle = Math.random() * Math.PI * 2;
+    this.speed = speed;
+    this.life = 1.0;
+    this.decay = 1 / life;
+    this.vx = Math.cos(this.angle) * speed;
+    this.vy = Math.sin(this.angle) * speed;
+    }
+    update(dt) {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vx *= 0.96;
+    this.vy *= 0.96;
+    this.life -= this.decay * dt;
+    }
+    draw() {
+    if (this.life <= 0) return;
+    const pos = worldToScreen(this.x, this.y);
+    if (pos.x < -20 || pos.x > canvas.width + 20 || pos.y < -20 || pos.y > canvas.height + 20) return;
+    ctx.globalAlpha = this.life;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, this.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    }
+    }
+    class Bullet {
+    constructor(x, y, angle, speed, damage, owner, color = '#fbbf24', isHoming = false) {
+    this.x = x;
+    this.y = y;
+    this.angle = angle;
+    this.speed = speed;
+    this.damage = damage;
+    this.owner = owner;
+    this.color = color;
+    this.life = 3000;
+    this.history = [];
+    this.isHoming = isHoming;
+    this.target = null;
+    }
+    update(dt) {
+    // Find target for homing
+    if (this.isHoming && this.owner === player) {
+    let closestDist = Infinity;
+    enemies.forEach(e => {
+    const d = dist(this.x, this.y, e.x, e.y);
+    if (d < closestDist && d < 400) {
+    closestDist = d;
+    this.target = e;
+    }
+    });
+    if (this.target) {
+    const targetAngle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+    let angleDiff = targetAngle - this.angle;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    this.angle += angleDiff * 0.08;
+    }
+    }
+    this.history.push({x: this.x, y: this.y});
+    if (this.history.length > 8) this.history.shift();
+    this.x += Math.cos(this.angle) * this.speed;
+    this.y += Math.sin(this.angle) * this.speed;
+    this.life -= dt;
+    // Map bounds
+    if (this.x < 0 || this.x > MAP_WIDTH || this.y < 0 || this.y > MAP_HEIGHT) this.life = 0;
+    // Wall collision
+    for (let w of walls) {
+    if (this.x > w.x && this.x < w.x + w.w && this.y > w.y && this.y < w.y + w.h) {
+    this.life = 0;
+    createExplosion(this.x, this.y, '#94a3b8', 5);
+    }
+    }
+    // Destructible collision
+    destructibles.forEach(d => {
+    if (!d.markedForDeletion && dist(this.x, this.y, d.x, d.y) < d.radius) {
+    this.life = 0;
+    d.takeDamage(this.damage);
+    createExplosion(this.x, this.y, '#8b5a2b', 5);
+    }
+    });
+    // Mine collision (player bullets trigger enemy mines, vice versa)
+    if (this.owner !== player) {
+    mines.forEach(m => {
+    if (m.owner === player && dist(this.x, this.y, m.x, m.y) < m.radius + 5) {
+    this.life = 0;
+    m.explode();
+    }
+    });
+    }
+    }
+    draw() {
+    const pos = worldToScreen(this.x, this.y);
+    if (pos.x < -50 || pos.x > canvas.width + 50 || pos.y < -50 || pos.y > canvas.height + 50) return;
+    // Trail
+    if (this.history.length > 1) {
+    ctx.beginPath();
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = this.isHoming ? 3 : 2;
+    ctx.globalAlpha = 0.4;
+    ctx.moveTo(worldToScreen(this.history[0].x, this.history[0].y).x, worldToScreen(this.history[0].x, this.history[0].y).y);
+    for(let p of this.history) {
+    const screenPos = worldToScreen(p.x, p.y);
+    ctx.lineTo(screenPos.x, screenPos.y);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    }
+    // Bullet
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, this.isHoming ? 5 : 4, 0, Math.PI * 2);
+    ctx.fill();
+    // Glow
+    ctx.shadowBlur = this.isHoming ? 20 : 12;
+    ctx.shadowColor = this.color;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    }
+    }
+    class Tank {
+    constructor(x, y, color, turretColor, isPlayer, type = 'normal') {
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.turretColor = turretColor;
+    this.isPlayer = isPlayer;
+    this.type = type;
+    this.angle = 0;
+    this.turretAngle = 0;
+    this.radius = type === 'boss' ? 55 : type === 'heavy' ? 28 : type === 'scout' ? 16 : type === 'destroyer' ? 25 : type === 'engineer' ? 23 : 22;
+    this.hp = isPlayer ? playerStats.hp : this.getDefaultHP();
+    this.maxHp = this.hp;
+    this.lastShot = 0;
+    this.recoil = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.bossPhase = 1;
+    this.specialCooldown = 0;
+    this.spawnTimer = 0;
+    this.dashTimer = 0; // For destroyer
+    this.dashCooldown = 3000; // For destroyer
+    this.lastDash = 0; // For destroyer
+    // For engineer enemies
+    this.mineTimer = 0;
+    }
+    getDefaultHP() {
+    const baseHP = this.type === 'boss' ? 800 :
+    this.type === 'heavy' ? 80 :
+    this.type === 'scout' ? 25 :
+    this.type === 'sniper' ? 40 :
+    this.type === 'spawner' ? 60 :
+    this.type === 'turret' ? 100 :
+    this.type === 'destroyer' ? 60 :
+    this.type === 'engineer' ? 70 : 35;
+    // Progressive HP scaling - increases more dramatically with level
+    const levelMultiplier = 1 + (level * 0.15) + (level * level * 0.02);
+    return baseHP * levelMultiplier;
+    }
+    getDefaultDamage() {
+    const baseDamage = this.type === 'boss' ? 35 :
+    this.type === 'heavy' ? 25 :
+    this.type === 'scout' ? 10 :
+    this.type === 'sniper' ? 40 :
+    this.type === 'spawner' ? 15 :
+    this.type === 'turret' ? 20 :
+    this.type === 'destroyer' ? 30 :
+    this.type === 'engineer' ? 18 : 12;
+    // Progressive damage scaling - increases more with level
+    const levelMultiplier = 1 + (level * 0.1) + (level * level * 0.015);
+    return baseDamage * levelMultiplier;
+    }
+    update(dt) {
+    const now = Date.now();
+    if (this.isPlayer) {
+    this.turretAngle = Math.atan2(mouse.worldY - this.y, mouse.worldX - this.x);
+    let dx = 0, dy = 0;
+    if (keys['w'] || keys['ArrowUp']) dy -= 1;
+    if (keys['s'] || keys['ArrowDown']) dy += 1;
+    if (keys['a'] || keys['ArrowLeft']) dx -= 1;
+    if (keys['d'] || keys['ArrowRight']) dx += 1;
+    let speed = playerStats.speed;
+    if (activePowerups.speedBoost > now) speed *= 1.5;
+    if (dx !== 0 || dy !== 0) {
+    const moveAngle = Math.atan2(dy, dx);
+    this.angle = moveAngle;
+    let curSpeed = speed;
+    if (playerStats.isDashing) curSpeed = playerStats.dashForce;
+    let nextX = this.x + Math.cos(moveAngle) * curSpeed;
+    let nextY = this.y + Math.sin(moveAngle) * curSpeed;
+    // Collision with walls
+    if (!checkWallCollision(nextX, this.y, this.radius)) {
+    this.x = nextX;
+    }
+    if (!checkWallCollision(this.x, nextY, this.radius)) {
+    this.y = nextY;
+    }
+    // Stuck prevention: if we are somehow inside a wall, nudge us out
+    if (checkWallCollision(this.x, this.y, this.radius)) {
+    const directions = [
+    {x: 2, y: 0}, {x: -2, y: 0}, {x: 0, y: 2}, {x: 0, y: -2},
+    {x: 2, y: 2}, {x: -2, y: -2}, {x: 2, y: -2}, {x: -2, y: 2}
+    ];
+    for (let dir of directions) {
+    if (!checkWallCollision(this.x + dir.x, this.y + dir.y, this.radius)) {
+    this.x += dir.x;
+    this.y += dir.y;
+    break;
+    }
+    }
+    }
+    // Keep in map bounds
+    this.x = Math.max(this.radius, Math.min(MAP_WIDTH - this.radius, this.x));
+    this.y = Math.max(this.radius, Math.min(MAP_HEIGHT - this.radius, this.y));
+    }
+    // Dash logic
+    if (keys['Shift'] && now - playerStats.lastDash > playerStats.dashCooldown) {
+    playerStats.isDashing = true;
+    playerStats.lastDash = now;
+    playSound('dash');
+    createExplosion(this.x, this.y, '#fbbf24', 10);
+    setTimeout(() => playerStats.isDashing = false, playerStats.dashDuration);
+    }
+    } else {
+    // AI Logic based on type
+    const d = dist(this.x, this.y, player.x, player.y);
+    this.turretAngle = Math.atan2(player.y - this.y, player.x - this.x);
+    if (this.type === 'turret') {
+    // Stationary, just shoots
+    const fireRate = this.isPlayer ? playerStats.fireRate : 1200;
+    if (d < 400 && Math.random() < 0.03) this.shoot();
+    } else if (this.type === 'boss') {
+    this.updateBoss(dt, d);
+    } else if (this.type === 'spawner') {
+    this.updateSpawner(dt, d);
+    } else if (this.type === 'destroyer') {
+    this.updateDestroyer(dt, d);
+    } else if (this.type === 'engineer') {
+    this.updateEngineer(dt, d);
+    } else {
+    // Regular enemy AI
+    let chaseSpeed = 1.5;
+    let stopDist = 180;
+    let retreatDist = 100;
+    switch(this.type) {
+    case 'scout':
+    chaseSpeed = 2.8;
+    stopDist = 120;
+    break;
+    case 'heavy':
+    chaseSpeed = 1.0;
+    stopDist = 220;
+    break;
+    case 'sniper':
+    chaseSpeed = 0.8;
+    stopDist = 450;
+    retreatDist = 280;
+    break;
+    }
+    if (d > stopDist) {
+    const moveAngle = this.turretAngle;
+    this.angle = moveAngle;
+    const nx = this.x + Math.cos(moveAngle) * chaseSpeed;
+    const ny = this.y + Math.sin(moveAngle) * chaseSpeed;
+    if (!checkWallCollision(nx, ny, this.radius)) {
+    this.x = nx;
+    this.y = ny;
+    }
+    } else if (d < retreatDist) {
+    const moveAngle = this.turretAngle + Math.PI;
+    this.angle = moveAngle;
+    const nx = this.x + Math.cos(moveAngle) * chaseSpeed * 0.5;
+    const ny = this.y + Math.sin(moveAngle) * chaseSpeed * 0.5;
+    if (!checkWallCollision(nx, ny, this.radius)) {
+    this.x = nx;
+    this.y = ny;
+    }
+    }
+    // Shooting
+    const fireRate = this.type === 'sniper' ? 2500 : this.type === 'scout' ? 600 : 1500;
+    if (d < (this.type === 'sniper' ? 500 : 350) && Math.random() < 0.02) {
+    this.shoot();
+    }
+    }
+    }
+    this.recoil *= 0.75;
+    }
+    updateBoss(dt, d) {
+    const now = Date.now();
+    // Phase transition
+    if (this.hp < this.maxHp * 0.6 && this.bossPhase === 1) {
+    this.bossPhase = 2;
+    playSound('boss_warning');
+    createExplosion(this.x, this.y, '#ef4444', 30);
+    shakeAmount = 20;
+    }
+    if (this.hp < this.maxHp * 0.3 && this.bossPhase === 2) {
+    this.bossPhase = 3;
+    playSound('boss_warning');
+    createExplosion(this.x, this.y, '#f97316', 40);
+    shakeAmount = 25;
+    }
+    const speed = this.bossPhase === 3 ? 1.8 : this.bossPhase === 2 ? 1.3 : 0.8;
+    if (d > 300) {
+    this.angle = this.turretAngle;
+    this.x += Math.cos(this.turretAngle) * speed;
+    this.y += Math.sin(this.turretAngle) * speed;
+    } else if (d < 200 && this.bossPhase >= 2) {
+    // Circle around player in later phases
+    const circleAngle = this.turretAngle + Math.PI / 2;
+    this.angle = circleAngle;
+    this.x += Math.cos(circleAngle) * speed;
+    this.y += Math.sin(circleAngle) * speed;
+    }
+    // Shooting based on phase
+    const fireRate = this.bossPhase === 3 ? 400 : this.bossPhase === 2 ? 600 : 1000;
+    if (now - this.lastShot > fireRate) {
+    this.shoot();
+    }
+    // Special attacks
+    if (this.bossPhase >= 2 && now - this.specialCooldown > 3000) {
+    // Spread shot
+    for (let i = -3; i <= 3; i++) {
+    const bx = this.x + Math.cos(this.turretAngle) * 50;
+    const by = this.y + Math.sin(this.turretAngle) * 50;
+    bullets.push(new Bullet(bx, by, this.turretAngle + i * 0.3, 7, 25, this, '#f97316'));
+    }
+    this.specialCooldown = now;
+    playSound('shoot', 0.8);
+    }
+    if (this.bossPhase === 3 && now - this.specialCooldown > 5000) {
+    // Spawn minions
+    for (let i = 0; i < 2; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const ex = this.x + Math.cos(angle) * 80;
+    const ey = this.y + Math.sin(angle) * 80;
+    // Advanced minions on higher levels
+    const minionType = level >= 10 ? 'heavy' : level >= 7 ? 'scout' : 'normal';
+    const minionColor = level >= 10 ? '#78350f' : level >= 7 ? '#fbbf24' : '#f87171';
+    const minionTurret = level >= 10 ? '#451a03' : level >= 7 ? '#b45309' : '#991b1b';
+    enemies.push(new Tank(ex, ey, minionColor, minionTurret, false, minionType));
+    }
+    this.specialCooldown = now;
+    playSound('pickup');
+    }
+    }
+    updateSpawner(dt, d) {
+    this.spawnTimer += dt;
+    // Spawn minions periodically - more frequent on higher levels
+    const spawnInterval = Math.max(2000, 5000 - level * 300);
+    if (this.spawnTimer > spawnInterval && enemies.length < 10 + level) {
+    const angle = Math.random() * Math.PI * 2;
+    const ex = this.x + Math.cos(angle) * 60;
+    const ey = this.y + Math.sin(angle) * 60;
+    // Spawn stronger minions as level increases
+    let minionType = 'scout';
+    let minionColor = '#fbbf24';
+    let minionTurret = '#b45309';
+    if (level >= 8) {
+    const types = ['scout', 'heavy', 'normal'];
+    minionType = types[Math.floor(Math.random() * types.length)];
+    switch(minionType) {
+    case 'heavy':
+    minionColor = '#78350f';
+    minionTurret = '#451a03';
+    break;
+    case 'normal':
+    minionColor = '#f87171';
+    minionTurret = '#991b1b';
+    break;
+    }
+    }
+    enemies.push(new Tank(ex, ey, minionColor, minionTurret, false, minionType));
+    this.spawnTimer = 0;
+    playSound('pickup');
+    }
+    // Shoot at player
+    if (d < 400 && Math.random() < 0.015) {
+    this.shoot();
+    }
+    }
+    updateDestroyer(dt, d) {
+    // Aggressive close-range behavior
+    const speed = 2.0 + level * 0.1; // Faster at higher levels
+    const moveAngle = this.turretAngle;
+    this.angle = moveAngle;
+    if (d > 80) {
+    const nx = this.x + Math.cos(moveAngle) * speed;
+    const ny = this.y + Math.sin(moveAngle) * speed;
+    if (!checkWallCollision(nx, ny, this.radius)) {
+    this.x = nx;
+    this.y = ny;
+    }
+    }
+    // Dash attack when close - more frequent at higher levels
+    const dashCooldown = Math.max(1500, 3000 - level * 150);
+    const now = Date.now();
+    if (d < 120 && now - this.lastDash > dashCooldown) {
+    this.dashTimer = 150; // Duration of dash
+    this.lastDash = now;
+    // Play dash sound
+    playSound('dash');
+    }
+    // During dash
+    if (this.dashTimer > 0) {
+    this.dashTimer -= dt;
+    const dashMoveX = Math.cos(this.turretAngle) * 8;
+    const dashMoveY = Math.sin(this.turretAngle) * 8;
+    const nx = this.x + dashMoveX;
+    const ny = this.y + dashMoveY;
+    if (!checkWallCollision(nx, ny, this.radius)) {
+    this.x = nx;
+    this.y = ny;
+    }
+    // Damage player on contact during dash
+    if (dist(this.x, this.y, player.x, player.y) < this.radius + player.radius) {
+    if (activePowerups.shield < now) {
+    player.hp -= 15 + level * 0.5; // More damage at higher levels
+    damageNumbers.push(new DamageNumber(player.x, player.y - 30, 15 + level * 0.5, '#ef4444'));
+    shakeAmount = 12;
+    const overlay = document.getElementById('damage-overlay');
+    overlay.style.opacity = 1;
+    setTimeout(() => overlay.style.opacity = 0, 120);
+    playSound('hit', 0.6);
+    if (player.hp <= 0) gameOver();
+    updateHUD();
+    } else {
+    playSound('shield_hit');
+    createExplosion(this.x, this.y, '#3b82f6', 8);
+    }
+    }
+    }
+    // Shooting during dash
+    if (d < 150 && Math.random() < 0.05) {
+    this.shoot();
+    }
+    }
+    updateEngineer(dt, d) {
+    // Engineer places mines and has moderate combat abilities
+    const speed = 1.2;
+    const moveAngle = this.turretAngle;
+    this.angle = moveAngle;
+    // Keep distance from player
+    if (d > 200) {
+    const nx = this.x + Math.cos(moveAngle) * speed;
+    const ny = this.y + Math.sin(moveAngle) * speed;
+    if (!checkWallCollision(nx, ny, this.radius)) {
+    this.x = nx;
+    this.y = ny;
+    }
+    } else if (d < 150) {
+    // Retreat if too close
+    const retreatAngle = this.turretAngle + Math.PI;
+    const nx = this.x + Math.cos(retreatAngle) * speed * 1.5;
+    const ny = this.y + Math.sin(retreatAngle) * speed * 1.5;
+    if (!checkWallCollision(nx, ny, this.radius)) {
+    this.x = nx;
+    this.y = ny;
+    }
+    }
+    // Place mines periodically
+    this.mineTimer += dt;
+    if (this.mineTimer > 3000 && mines.filter(m => m.owner === this).length < 3 + Math.floor(level/5)) {
+    // Place mine in a strategic position
+    const mineAngle = Math.atan2(player.y - this.y, player.x - this.x) + (Math.random() - 0.5) * Math.PI/2;
+    const mineX = this.x + Math.cos(mineAngle) * 40;
+    const mineY = this.y + Math.sin(mineAngle) * 40;
+    if (!checkWallCollision(mineX, mineY, 15) && dist(mineX, mineY, this.x, this.y) > 30) {
+    mines.push(new Mine(mineX, mineY, this));
+    playSound('pickup');
+    }
+    this.mineTimer = 0;
+    }
+    // Shoot at player
+    if (d < 350 && Math.random() < 0.03) {
+    this.shoot();
+    }
+    }
+    shoot() {
+    const now = Date.now();
+    let rate = this.isPlayer ? playerStats.fireRate : 1500;
+    if (this.isPlayer && activePowerups.rapidFire > now) rate *= 0.5;
+    if (!this.isPlayer) {
+    // Enemy shoot rates scale with level
+    const levelModifier = Math.max(0.4, 1 - level * 0.05); // Faster shooting at higher levels
+    switch(this.type) {
+    case 'scout': rate = 600 * levelModifier; break;
+    case 'sniper': rate = 2500 * levelModifier; break;
+    case 'turret': rate = 1000 * levelModifier; break;
+    case 'boss': rate = (this.bossPhase === 3 ? 400 : this.bossPhase === 2 ? 600 : 1000) * levelModifier; break;
+    case 'destroyer': rate = 1000 * levelModifier; break;
+    case 'engineer': rate = 1200 * levelModifier; break;
+    default: rate = 1500 * levelModifier; break;
+    }
+    }
+    if (now - this.lastShot < rate) return;
+    this.lastShot = now;
+    this.recoil = this.type === 'boss' ? 15 : 8;
+    if (this.isPlayer) shakeAmount = this.type === 'boss' ? 8 : 4;
+    else shakeAmount = 2;
+    playSound('shoot', this.type === 'boss' ? 1.5 : 1);
+    const spawnX = this.x + Math.cos(this.turretAngle) * (this.radius + 15);
+    const spawnY = this.y + Math.sin(this.turretAngle) * (this.radius + 15);
+    if (this.isPlayer) {
+    let dmg = playerStats.damage;
+    if (activePowerups.damageBoost > now) dmg *= 2;
+    let spd = playerStats.bulletSpeed;
+    let homing = activePowerups.homing > now;
+    if (activePowerups.tripleShot > now) {
+    for(let i=-1; i<=1; i++) {
+    bullets.push(new Bullet(spawnX, spawnY, this.turretAngle + i*0.15, spd, dmg, this, '#fbbf24', homing));
+    }
+    } else if (activePowerups.shotgun > now) {
+    for(let i=-3; i<=3; i++) {
+    bullets.push(new Bullet(spawnX, spawnY, this.turretAngle + i*0.2, spd, dmg * 0.6, this, '#fbbf24', homing));
+    }
+    } else if (activePowerups.doubleShot > now) {
+    const pAngle = this.turretAngle + Math.PI/2;
+    bullets.push(new Bullet(spawnX + Math.cos(pAngle)*10, spawnY + Math.sin(pAngle)*10, this.turretAngle, spd, dmg, this, '#fbbf24', homing));
+    bullets.push(new Bullet(spawnX - Math.cos(pAngle)*10, spawnY - Math.sin(pAngle)*10, this.turretAngle, spd, dmg, this, '#fbbf24', homing));
+    } else {
+    bullets.push(new Bullet(spawnX, spawnY, this.turretAngle, spd, dmg, this, '#fbbf24', homing));
+    }
+    } else {
+    let color = '#f87171';
+    let bulletSpd = 5;
+    let bulletDmg = this.getDefaultDamage();
+    switch(this.type) {
+    case 'boss':
+    color = '#f97316';
+    bulletSpd = 7;
+    break;
+    case 'sniper':
+    color = '#a855f7';
+    bulletSpd = 12;
+    break;
+    case 'destroyer':
+    color = '#f97316';
+    bulletSpd = 7;
+    break;
+    case 'engineer':
+    color = '#3b82f6';
+    bulletSpd = 6;
+    break;
+    case 'heavy':
+    color = '#a16207';
+    bulletSpd = 4;
+    break;
+    case 'scout':
+    color = '#fbbf24';
+    bulletSpd = 6;
+    break;
+    case 'spawner':
+    color = '#0ea5e9';
+    bulletSpd = 5;
+    break;
+    }
+    bullets.push(new Bullet(spawnX, spawnY, this.turretAngle, bulletSpd, bulletDmg, this, color));
+    if (this.type === 'boss') {
+    // Boss shoots multiple bullets
+    for(let i=-1; i<=1; i++) {
+    if (i !== 0) {
+    bullets.push(new Bullet(spawnX, spawnY, this.turretAngle + i*0.2, 7, bulletDmg * 0.7, this, '#fb923c'));
+    }
+    }
+    }
+    }
+    }
+    draw() {
+    const pos = worldToScreen(this.x, this.y);
+    if (pos.x < -100 || pos.x > canvas.width + 100 || pos.y < -100 || pos.y > canvas.height + 100) return;
+    const scale = this.radius / 22;
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(-20 * scale, -14 * scale, 44 * scale, 36 * scale);
+    // Body
+    ctx.save();
+    ctx.rotate(this.angle);
+    // Body color based on type
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.roundRect(-22 * scale, -18 * scale, 44 * scale, 36 * scale, 5);
+    ctx.fill();
+    // Tracks
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-24 * scale, -20 * scale, 48 * scale, 6 * scale);
+    ctx.fillRect(-24 * scale, 14 * scale, 48 * scale, 6 * scale);
+    // Track details
+    ctx.fillStyle = '#334155';
+    for (let i = -20; i < 24; i += 8) {
+    ctx.fillRect(i * scale, -20 * scale, 4 * scale, 6 * scale);
+    ctx.fillRect(i * scale, 14 * scale, 4 * scale, 6 * scale);
+    }
+    ctx.restore();
+    // Turret
+    ctx.save();
+    ctx.rotate(this.turretAngle);
+    ctx.translate(-this.recoil, 0);
+    // Barrel
+    ctx.fillStyle = this.type === 'boss' ? '#7c2d12' : this.type === 'destroyer' ? '#7c2d12' : this.type === 'engineer' ? '#1e40af' : '#475569';
+    const barrelLength = this.type === 'boss' ? 50 : this.type === 'destroyer' ? 40 : this.type === 'engineer' ? 30 : 35;
+    const barrelWidth = this.type === 'boss' ? 14 : this.type === 'destroyer' ? 12 : this.type === 'engineer' ? 10 : 10;
+    ctx.fillRect(0, -barrelWidth/2, barrelLength * scale, barrelWidth * scale);
+    // Barrel end
+    ctx.fillStyle = this.type === 'boss' ? '#9a3412' : this.type === 'destroyer' ? '#9a3412' : this.type === 'engineer' ? '#1d4ed8' : '#64748b';
+    ctx.fillRect(barrelLength * scale - 5, -barrelWidth/2 - 2, 5 * scale, barrelWidth * scale + 4);
+    // Hatch
+    ctx.fillStyle = this.turretColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Engineer turret details
+    if (this.type === 'engineer') {
+    ctx.fillStyle = '#1e40af';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    }
+    // Boss turret details
+    if (this.type === 'boss') {
+    ctx.fillStyle = '#450a0a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    }
+    // Destroyer details
+    if (this.type === 'destroyer') {
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    }
+    ctx.restore();
+    ctx.restore();
+    // HP Bar for enemies
+    if (!this.isPlayer) {
+    const barWidth = this.type === 'boss' ? 80 : 40;
+    const barY = this.y - this.radius - 15;
+    const barPos = worldToScreen(this.x, barY);
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(barPos.x - barWidth/2, barPos.y, barWidth, 6);
+    let barColor = '#ef4444';
+    if (this.type === 'boss') barColor = '#f97316';
+    else if (this.type === 'heavy') barColor = '#a16207';
+    else if (this.type === 'sniper') barColor = '#a855f7';
+    else if (this.type === 'spawner') barColor = '#3b82f6';
+    else if (this.type === 'destroyer') barColor = '#dc2626';
+    else if (this.type === 'engineer') barColor = '#3b82f6';
+    ctx.fillStyle = barColor;
+    ctx.fillRect(barPos.x - barWidth/2, barPos.y, barWidth * Math.max(0, this.hp / this.maxHp), 6);
+    // Type indicator
+    if (this.type !== 'normal') {
+    ctx.font = '10px Orbitron';
+    ctx.fillStyle = barColor;
+    ctx.textAlign = 'center';
+    const icon = this.type === 'boss' ? '👹' : this.type === 'scout' ? '⚡' :
+    this.type === 'heavy' ? '🛡️' : this.type === 'sniper' ? '🎯' :
+    this.type === 'spawner' ? '🔮' : this.type === 'destroyer' ? '💥' :
+    this.type === 'engineer' ? '💣' : '📍';
+    ctx.fillText(icon, barPos.x, barPos.y - 8);
+    }
+    // Draw mine count for engineers
+    if (this.type === 'engineer') {
+    ctx.font = '8px Orbitron';
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillText('DMINES: ' + mines.filter(m => m.owner === this).length, barPos.x, barPos.y + 10);
+    }
+    }
+    }
+    }
+    class Powerup {
+    constructor(x, y, type) {
+    this.x = x;
+    this.y = y;
+    this.type = type;
+    this.radius = 18;
+    this.pulse = 0;
+    this.rotation = 0;
+    }
+    getInfo() {
+    const types = {
+    health: { color: '#ef4444', icon: '❤️', name: 'Аптечка' },
+    doubleShot: { color: '#fbbf24', icon: '⚡', name: 'Двойной' },
+    tripleShot: { color: '#f97316', icon: '3️⃣', name: 'Тройной' },
+    shotgun: { color: '#a855f7', icon: '💥', name: 'Дробовик' },
+    shield: { color: '#3b82f6', icon: '🛡️', name: 'Щит' },
+    damageBoost: { color: '#ef4444', icon: '💪', name: 'Урон x2' },
+    rapidFire: { color: '#fbbf24', icon: '🔥', name: 'Скорострел' },
+    homing: { color: '#ec4899', icon: '🎯', name: 'Самонавод' },
+    mines: { color: '#6b7280', icon: '💣', name: 'Мины (E)' },
+    speedBoost: { color: '#22c55e', icon: '🚀', name: 'Скорость+' },
+    magnet: { color: '#06b6d4', icon: '🧲', name: 'Магнит' }
+    };
+    return types[this.type] || types.health;
+    }
+    update() {
+    this.pulse += 0.06;
+    this.rotation += 0.02;
+    // Magnet attraction
+    if ((activePowerups.magnet > Date.now() || playerStats.magnetRange > 0) && this.type !== 'health') {
+    const d = dist(this.x, this.y, player.x, player.y);
+    const range = playerStats.magnetRange || 200;
+    if (d < range) {
+    const angle = Math.atan2(player.y - this.y, player.x - this.x);
+    this.x += Math.cos(angle) * 3;
+    this.y += Math.sin(angle) * 3;
+    }
+    }
+    }
+    draw() {
+    const pos = worldToScreen(this.x, this.y);
+    if (pos.x < -50 || pos.x > canvas.width + 50 || pos.y < -50 || pos.y > canvas.height + 50) return;
+    const s = 1 + Math.sin(this.pulse) * 0.12;
+    const info = this.getInfo();
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.scale(s, s);
+    ctx.rotate(this.rotation);
+    // Glow
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = info.color;
+    // Box
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.beginPath();
+    ctx.roundRect(-16, -16, 32, 32, 6);
+    ctx.fill();
+    // Border
+    ctx.strokeStyle = info.color;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Inner glow
+    ctx.fillStyle = info.color + '40';
+    ctx.fill();
+    ctx.restore();
+    // Icon
+    ctx.font = '16px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(info.icon, pos.x, pos.y);
+    }
+    }
+    /**
+    * GAME LOGIC
+    */
+    function generateWalls() {
+    walls = [];
+    destructibles = [];
+    // Border walls
+    walls.push({x: -50, y: -50, w: MAP_WIDTH + 100, h: 50});
+    walls.push({x: -50, y: MAP_HEIGHT, w: MAP_WIDTH + 100, h: 50});
+    walls.push({x: -50, y: 0, w: 50, h: MAP_HEIGHT});
+    walls.push({x: MAP_WIDTH, y: 0, w: 50, h: MAP_HEIGHT});
+    // Generate map based on biome and game mode
+    const numWalls = 25 + level * 3; // Increased for larger map
+    const numCrates = 15 + level * 2;
+    const numBarrels = 8 + Math.floor(level / 2);
+    // Random walls
+    for(let i = 0; i < numWalls; i++) {
+    const w = randomRange(80, 350); // Increased size for larger map
+    const h = randomRange(80, 350);
+    const x = randomRange(100, MAP_WIDTH - w - 100);
+    const y = randomRange(100, MAP_HEIGHT - h - 100);
+    if (dist(x + w/2, y + h/2, MAP_WIDTH/2, MAP_HEIGHT/2) > 250) {
+    walls.push({x, y, w, h});
+    }
+    }
+    // Destructible crates
+    for(let i = 0; i < numCrates; i++) {
+    const x = randomRange(100, MAP_WIDTH - 100);
+    const y = randomRange(100, MAP_HEIGHT - 100);
+    if (dist(x, y, MAP_WIDTH/2, MAP_HEIGHT/2) > 200 && !checkWallCollision(x, y, 30)) {
+    destructibles.push(new Destructible(x, y, 'crate'));
+    }
+    }
+    // Explosive barrels
+    for(let i = 0; i < numBarrels; i++) {
+    const x = randomRange(100, MAP_WIDTH - 100);
+    const y = randomRange(100, MAP_HEIGHT - 100);
+    if (dist(x, y, MAP_WIDTH/2, MAP_HEIGHT/2) > 200 && !checkWallCollision(x, y, 30)) {
+    destructibles.push(new Destructible(x, y, 'barrel'));
+    }
+    }
+    }
+    function generateCapturePoints() {
+    capturePoints = [];
+    // Generate 3 capture points
+    for (let i = 0; i < 3; i++) {
+    let x, y;
+    let validPosition = false;
+    let attempts = 0;
+    while (!validPosition && attempts < 100) {
+    x = randomRange(200, MAP_WIDTH - 200);
+    y = randomRange(200, MAP_HEIGHT - 200);
+    // Ensure points are far from player spawn and each other
+    const tooCloseToPlayer = dist(x, y, MAP_WIDTH/2, MAP_HEIGHT/2) < 300;
+    const tooCloseToOtherPoints = capturePoints.some(point => dist(x, y, point.x, point.y) < 400);
+    const inWall = checkWallCollision(x, y, 50);
+    if (!tooCloseToPlayer && !tooCloseToOtherPoints && !inWall) {
+    validPosition = true;
+    }
+    attempts++;
+    }
+    if (validPosition) {
+    capturePoints.push({
+    x: x,
+    y: y,
+    capturedBy: null, // null, 'player', or 'enemy'
+    captureProgress: 0,
+    captureRequired: 10000 // Time in ms to capture
+    });
+    }
+    }
+    }
+    function checkWallCollision(x, y, r) {
+    for (let w of walls) {
+    const closestX = Math.max(w.x, Math.min(x, w.x + w.w));
+    const closestY = Math.max(w.y, Math.min(y, w.y + w.h));
+    if (dist(x, y, closestX, closestY) < r) return true;
+    }
+    return false;
+    }
+    function createExplosion(x, y, color, count = 15) {
+    for (let i = 0; i < count; i++) {
+    particles.push(new Particle(x, y, color, randomRange(2, 6), randomRange(2, 8), randomRange(0.3, 0.8)));
+    }
+    // Add screen flash
+    document.getElementById('flash-overlay').style.opacity = 0.2;
+    setTimeout(() => document.getElementById('flash-overlay').style.opacity = 0, 50);
+    }
+    function spawnEnemy() {
+    let x, y;
+    let attempts = 0;
+    do {
+    x = randomRange(100, MAP_WIDTH - 100);
+    y = randomRange(100, MAP_HEIGHT - 100);
+    attempts++;
+    } while ((dist(x, y, player.x, player.y) < 400 || checkWallCollision(x, y, 40)) && attempts < 100);
+    if (attempts >= 100) return;
+    // Determine enemy type based on level - with progression
+    let type = 'normal';
+    const roll = Math.random();
+    const availableTypes = ['normal'];
+    // Add enemy types based on level with progression
+    if (level >= 2) availableTypes.push('scout');
+    if (level >= 3) availableTypes.push('heavy');
+    if (level >= 4) availableTypes.push('turret');
+    if (level >= 5) availableTypes.push('sniper');
+    if (level >= 6) availableTypes.push('spawner');
+    if (level >= 8) availableTypes.push('destroyer');
+    if (level >= 12) availableTypes.push('engineer'); // New enemy type that places mines
+
+    // Higher chance for advanced enemies at higher levels
+    let weights = availableTypes.map(() => 1);
+    if (level >= 10) {
+    // Boost weights for advanced enemies
+    availableTypes.forEach((type, i) => {
+    if (type !== 'normal' && type !== 'scout') weights[i] = 2;
+    });
+    }
+    // Normalize weights
+    const totalWeight = weights.reduce((a, b) => a + b, 0);
+    let rand = Math.random() * totalWeight;
+    for (let i = 0; i < weights.length; i++) {
+    if (rand < weights[i]) {
+    type = availableTypes[i];
+    break;
+    }
+    rand -= weights[i];
+    }
+    // Color based on type
+    let color = '#b91c1c';
+    let turretColor = '#7f1d1d';
+    switch(type) {
+    case 'scout': color = '#fbbf24'; turretColor = '#b45309'; break;
+    case 'heavy': color = '#78350f'; turretColor = '#451a03'; break;
+    case 'sniper': color = '#9333ea'; turretColor = '#581c87'; break;
+    case 'turret': color = '#4b5563'; turretColor = '#1f2937'; break;
+    case 'spawner': color = '#0ea5e9'; turretColor = '#0369a1'; break;
+    case 'destroyer': color = '#dc2626'; turretColor = '#7f1d1d'; break;
+    case 'engineer': color = '#1e40af'; turretColor = '#1e3a8a'; break;
+    }
+    const enemy = new Tank(x, y, color, turretColor, false, type);
+    enemies.push(enemy);
+    }
+    function spawnBoss() {
+    playSound('boss_warning');
+    document.getElementById('boss-name').style.display = 'block';
+    document.getElementById('boss-health').style.display = 'block';
+    let x, y;
+    let attempts = 0;
+    do {
+    x = randomRange(300, MAP_WIDTH - 300);
+    y = randomRange(300, MAP_HEIGHT - 300);
+    attempts++;
+    } while (dist(x, y, player.x, player.y) < 500 && attempts < 50);
+    const boss = new Tank(x, y, '#7c2d12', '#450a0a', false, 'boss');
+    enemies.push(boss);
+    }
+    function spawnPowerup(x, y) {
+    const types = ['health', 'doubleShot', 'tripleShot', 'shotgun', 'shield', 'damageBoost', 'rapidFire', 'homing', 'mines', 'speedBoost', 'magnet'];
+    const weights = [3, 2, 1, 2, 2, 2, 2, 1.5, 1.5, 2, 1.5];
+    let totalWeight = weights.reduce((a, b) => a + b, 0);
+    let roll = Math.random() * totalWeight;
+    let idx = 0;
+    while (roll > weights[idx]) {
+    roll -= weights[idx];
+    idx++;
+    }
+    powerups.push(new Powerup(x || randomRange(100, MAP_WIDTH - 100), y || randomRange(100, MAP_HEIGHT - 100), types[idx]));
+    }
+    function addXP(amount) {
+    xp += amount;
+    if (xp >= xpToNext) {
+    xp -= xpToNext;
+    xpToNext = Math.floor(xpToNext * 1.25);
+    playSound('levelup');
+    showUpgradeScreen();
+    }
+    updateHUD();
+    }
+    function updateHUD() {
+    document.getElementById('hp-val').innerText = Math.max(0, Math.ceil(player.hp));
+    document.getElementById('max-hp-val').innerText = playerStats.maxHp;
+    document.getElementById('hp-bar').style.width = (player.hp / playerStats.maxHp * 100) + '%';
+    document.getElementById('level-val').innerText = level;
+    document.getElementById('xp-bar').style.width = (xp / xpToNext * 100) + '%';
+    const now = Date.now();
+    const dashPercent = Math.min(100, ((now - playerStats.lastDash) / playerStats.dashCooldown) * 100);
+    document.getElementById('dash-bar').style.width = dashPercent + '%';
+    document.getElementById('score-val').innerText = totalScore.toString().padStart(6, '0');
+    document.getElementById('wave-val').innerText = level;
+    document.getElementById('target-val').innerText = Math.max(0, targetKills - enemiesKilled);
+    // Powerup indicators
+    const container = document.getElementById('powerup-indicators');
+    container.innerHTML = '';
+    const activeList = [
+    { key: 'doubleShot', name: '⚡ Двойной' },
+    { key: 'tripleShot', name: '3️⃣ Тройной' },
+    { key: 'shotgun', name: '💥 Дробовик' },
+    { key: 'shield', name: '🛡️ Щит' },
+    { key: 'damageBoost', name: '💪 Урон x2' },
+    { key: 'rapidFire', name: '🔥 Скорострел' },
+    { key: 'homing', name: '🎯 Самонавод' },
+    { key: 'mines', name: '💣 Мины (E)' },
+    { key: 'speedBoost', name: '🚀 Скорость+' },
+    { key: 'magnet', name: '🧲 Магнит' }
+    ];
+    activeList.forEach(p => {
+    const isActive = (activePowerups[p.key] > now) ||
+    (p.key === 'mines' && activePowerups.mines === Infinity) ||
+    (p.key === 'homing' && activePowerups.homing === Infinity) ||
+    (p.key === 'shield' && activePowerups.shield === Infinity) ||
+    (p.key === 'tripleShot' && activePowerups.tripleShot === Infinity);
+    if (isActive) {
+    const remaining = p.key === 'mines' || p.key === 'homing' || p.key === 'shield' || p.key === 'tripleShot' ?
+    '∞' : Math.ceil((activePowerups[p.key] - now) / 1000);
+    const div = document.createElement('div');
+    div.className = 'glass px-3 py-1 rounded-lg text-sm text-white';
+    div.innerHTML = `${p.name} <span class="text-yellow-400">${remaining === '∞' ? remaining : remaining + 's'}</span>`;
+    container.appendChild(div);
+    }
+    });
+    // Show mine count if player has mine capability
+    if (activePowerups.mines > now || activePowerups.mines === Infinity || purchasedUpgrades['mines']) {
+    const minesIndicator = document.createElement('div');
+    minesIndicator.className = 'glass px-3 py-1 rounded-lg text-sm text-white';
+    minesIndicator.innerHTML = `💣 Мины: ${playerStats.minesCount}`;
+    container.appendChild(minesIndicator);
+    }
+    }
+    function updateBossUI() {
+    const boss = enemies.find(e => e.type === 'boss');
+    if (boss) {
+    document.getElementById('boss-name').style.display = 'block';
+    document.getElementById('boss-health').style.display = 'block';
+    document.getElementById('boss-hp-bar').style.width = (boss.hp / boss.maxHp * 100) + '%';
+    } else {
+    document.getElementById('boss-name').style.display = 'none';
+    document.getElementById('boss-health').style.display = 'none';
+    }
+    }
+    function drawMinimap() {
+    minimapCtx.fillStyle = 'rgba(0,0,0,0.8)';
+    minimapCtx.fillRect(0, 0, 150, 150);
+    const scaleX = 150 / MAP_WIDTH;
+    const scaleY = 150 / MAP_HEIGHT;
+    // Draw walls
+    minimapCtx.fillStyle = '#475569';
+    walls.forEach(w => {
+    minimapCtx.fillRect(w.x * scaleX, w.y * scaleY, w.w * scaleX, w.h * scaleY);
+    });
+    // Draw destructibles
+    minimapCtx.fillStyle = '#d97706';
+    destructibles.forEach(d => {
+    if (!d.markedForDeletion) {
+    minimapCtx.beginPath();
+    minimapCtx.arc(d.x * scaleX, d.y * scaleY, 2, 0, Math.PI * 2);
+    minimapCtx.fill();
+    }
+    });
+    // Draw powerups
+    minimapCtx.fillStyle = '#22c55e';
+    powerups.forEach(p => {
+    minimapCtx.beginPath();
+    minimapCtx.arc(p.x * scaleX, p.y * scaleY, 2, 0, Math.PI * 2);
+    minimapCtx.fill();
+    });
+    // Draw enemies
+    minimapCtx.fillStyle = '#ef4444';
+    enemies.forEach(e => {
+    const size = e.type === 'boss' ? 6 : 3;
+    minimapCtx.beginPath();
+    minimapCtx.arc(e.x * scaleX, e.y * scaleY, size, 0, Math.PI * 2);
+    minimapCtx.fill();
+    });
+    // Draw player
+    minimapCtx.fillStyle = '#22c55e';
+    minimapCtx.beginPath();
+    minimapCtx.arc(player.x * scaleX, player.y * scaleY, 4, 0, Math.PI * 2);
+    minimapCtx.fill();
+    // Draw capture points
+    if (currentGameMode === 'capture') {
+    capturePoints.forEach(point => {
+    const size = 4;
+    minimapCtx.fillStyle = point.capturedBy === 'player' ? '#22c55e' : point.capturedBy === 'enemy' ? '#ef4444' : '#ffffff';
+    minimapCtx.beginPath();
+    minimapCtx.arc(point.x * scaleX, point.y * scaleY, size, 0, Math.PI * 2);
+    minimapCtx.fill();
+    });
+    }
+    // Draw flags
+    if (currentGameMode === 'flag') {
+    // Player flag
+    minimapCtx.fillStyle = '#22c55e';
+    minimapCtx.beginPath();
+    minimapCtx.arc(flags.player.x * scaleX, flags.player.y * scaleY, 3, 0, Math.PI * 2);
+    minimapCtx.fill();
+    // Enemy flag
+    minimapCtx.fillStyle = '#ef4444';
+    minimapCtx.beginPath();
+    minimapCtx.arc(flags.enemy.x * scaleX, flags.enemy.y * scaleY, 3, 0, Math.PI * 2);
+    minimapCtx.fill();
+    }
+    // Camera viewport
+    minimapCtx.strokeStyle = 'rgba(255,255,255,0.3)';
+    minimapCtx.lineWidth = 1;
+    const viewW = (canvas.width * scaleX);
+    const viewH = (canvas.height * scaleY);
+    const viewX = (camera.x - canvas.width/2) * scaleX;
+    const viewY = (camera.y - canvas.height/2) * scaleY;
+    minimapCtx.strokeRect(viewX, viewY, viewW, viewH);
+    }
+    function showUpgradeScreen() {
+    gameRunning = false;
+    const screen = document.getElementById('upgrade-screen');
+    const options = document.getElementById('upgrade-options');
+    options.innerHTML = '';
+    const pool = [
+    { id: 'dmg', title: '💥 УСИЛЕННЫЕ ЗАРЯДЫ', desc: '+15% Урона', effect: () => playerStats.damage *= 1.15 },
+    { id: 'hp', title: '❤️ УКРЕПЛЁННАЯ БРОНЯ', desc: '+30 Макс. ХП', effect: () => { playerStats.maxHp += 30; player.hp += 30; } },
+    { id: 'spd', title: '⚡ ТУРБО-ДВИГАТЕЛЬ', desc: '+12% Скорости', effect: () => playerStats.speed *= 1.12 },
+    { id: 'fire', title: '🔥 БЫСТРАЯ ПЕРЕЗАРЯДКА', desc: '-18% Времени отката', effect: () => playerStats.fireRate *= 0.82 },
+    { id: 'dash', title: '💨 УЛУЧШЕННЫЙ РЫВОК', desc: '-20% Отката рывка', effect: () => playerStats.dashCooldown *= 0.8 },
+    { id: 'bullet', title: '🚀 СНАРЯДЫ ПЛЮС', desc: '+15% Скорость снарядов', effect: () => playerStats.bulletSpeed *= 1.15 },
+    { id: 'heal', title: '💊 РЕГЕНЕРАЦИЯ', desc: 'Восстановить 50% ХП', effect: () => player.hp = Math.min(playerStats.maxHp, player.hp + playerStats.maxHp * 0.5) }
+    ];
+    const selected = pool.sort(() => 0.5 - Math.random()).slice(0, 4);
+    selected.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-action bg-white/5 hover:bg-white/10 p-5 rounded-2xl text-left border border-white/10 pointer-auto';
+    btn.innerHTML = `<span class="text-green-400 orbitron font-bold">${opt.title}</span><span class="text-gray-400 text-sm">${opt.desc}</span>`;
+    btn.onclick = () => {
+    opt.effect();
+    screen.classList.add('hidden');
+    level++;
+    enemiesKilled = 0;
+    targetKills = 5 + level * 2;
+    // Change biome every 3 levels
+    currentBiome = BIOMES[Math.floor((level - 1) / 3) % BIOMES.length];
+    startNewWave();
+    };
+    options.appendChild(btn);
+    });
+    screen.classList.remove('hidden');
+    }
+    function startNewWave() {
+    generateWalls();
+    // Generate flags in random positions for flag mode
+    if (currentGameMode === 'flag') {
+    generateFlags();
+    }
+    // Ensure player doesn't start inside a wall
+    player.x = MAP_WIDTH / 2;
+    player.y = MAP_HEIGHT / 2;
+    let safetyAttempts = 0;
+    while (checkWallCollision(player.x, player.y, player.radius + 10) && safetyAttempts < 100) {
+    player.x += 50;
+    safetyAttempts++;
+    }
+    enemies = [];
+    bullets = [];
+    powerups = [];
+    mines = [];
+    damageNumbers = [];
+    playerStats.minesCount = 0; // Reset mine count
+    // Spawn initial enemies
+    const initialCount = Math.min(3 + Math.floor(level / 2), 8);
+    for(let i = 0; i < initialCount; i++) {
+    spawnEnemy();
+    }
+    // Boss every 5 waves
+    if (level % 5 === 0) {
+    setTimeout(spawnBoss, 2000);
+    }
+    // Spawn some initial powerups
+    for(let i = 0; i < 2; i++) {
+    spawnPowerup();
+    }
+    // In capture mode, generate capture points
+    if (currentGameMode === 'capture') {
+    generateCapturePoints();
+    }
+    gameRunning = true;
+    lastTime = Date.now();
+    requestAnimationFrame(gameLoop);
+    }
+    // Initialize player stats from purchased upgrades
+    function initPlayerStatsFromUpgrades() {
+    // Reset base stats first
+    Object.assign(playerStats, {
+    baseMaxHp: 100,
+    maxHp: 100,
+    hp: 100,
+    baseDamage: 25,
+    damage: 25,
+    baseSpeed: 3,
+    speed: 3,
+    baseFireRate: 400,
+    fireRate: 400,
+    baseBulletSpeed: 9,
+    bulletSpeed: 9,
+    baseDashCooldown: 2000,
+    dashCooldown: 2000,
+    lastDash: 0,
+    dashDuration: 150,
+    isDashing: false,
+    dashForce: 15,
+    magnetRange: 0,
+    healthRegen: 0,
+    minesCount: 0
+    });
+    // Apply purchased upgrades
+    for (const [id, upgrade] of Object.entries(purchasedUpgrades)) {
+    const item = upgradeItems.find(i => i.id === id);
+    if (item) {
+    for (let i = 0; i < upgrade.level; i++) {
+    item.effect();
+    }
+    }
+    }
+    // Apply permanent powerups
+    if (purchasedUpgrades['mines'] && purchasedUpgrades['mines'].level > 0) {
+    activePowerups.mines = Infinity;
+    }
+    if (purchasedUpgrades['homing'] && purchasedUpgrades['homing'].level > 0) {
+    activePowerups.homing = Infinity;
+    }
+    if (purchasedUpgrades['shield'] && purchasedUpgrades['shield'].level > 0) {
+    activePowerups.shield = Infinity;
+    }
+    if (purchasedUpgrades['special_ammo'] && purchasedUpgrades['special_ammo'].level > 0) {
+    activePowerups.tripleShot = Infinity;
+    }
+    playerStats.hp = playerStats.maxHp; // Fully heal player
+    }
+    function selectMode(mode) {
+    currentGameMode = mode;
+    startGame();
+    }
+    function startGame() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('hud').classList.replace('opacity-0', 'opacity-100');
+    // Initialize player object first
+    player = new Tank(MAP_WIDTH / 2, MAP_HEIGHT / 2, '#22c55e', '#166534', true);
+    // Apply purchased upgrades to player stats
+    initPlayerStatsFromUpgrades();
+    resize();
+    startNewWave();
+    }
+    function gameOver() {
+    gameRunning = false;
+    document.getElementById('final-score').innerText = totalScore;
+    document.getElementById('final-level').innerText = level;
+    document.getElementById('final-kills').innerText = totalKills;
+    document.getElementById('game-over-screen').classList.remove('hidden');
+    playSound('explosion', 2);
+    }
+    /**
+    * CORE LOOP
+    */
+    function gameLoop(time) {
+    if (!gameRunning) return;
+    const dt = time - lastTime;
+    lastTime = time;
+    // Health regeneration
+    if (playerStats.healthRegen > 0) {
+    player.hp += playerStats.healthRegen * dt / 1000 * playerStats.maxHp;
+    player.hp = Math.min(player.hp, playerStats.maxHp);
+    }
+    // Update camera to follow player
+    camera.x = lerp(camera.x, player.x, 0.1);
+    camera.y = lerp(camera.y, player.y, 0.1);
+    // Clamp camera to map bounds
+    camera.x = Math.max(canvas.width / 2, Math.min(MAP_WIDTH - canvas.width / 2, camera.x));
+    camera.y = Math.max(canvas.height / 2, Math.min(MAP_HEIGHT - canvas.height / 2, camera.y));
+    // Update mouse world position
+    mouse.worldX = mouse.x + camera.x - canvas.width / 2;
+    mouse.worldY = mouse.y + camera.y - canvas.height / 2;
+    // Clear with biome color
+    ctx.fillStyle = currentBiome.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Draw grid
+    ctx.strokeStyle = currentBiome.grid;
+    ctx.lineWidth = 1;
+    const gridSize = 60;
+    const startX = -(camera.x % gridSize);
+    const startY = -(camera.y % gridSize);
+    for (let x = startX; x < canvas.width; x += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+    }
+    for (let y = startY; y < canvas.height; y += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+    }
+    // Screen shake
+    ctx.save();
+    if (shakeAmount > 0.5) {
+    ctx.translate(Math.random() * shakeAmount - shakeAmount/2, Math.random() * shakeAmount - shakeAmount/2);
+    shakeAmount *= 0.88;
+    }
+    // Draw walls (only visible)
+    walls.forEach(w => {
+    const screenX = w.x - camera.x + canvas.width / 2;
+    const screenY = w.y - camera.y + canvas.height / 2;
+    if (screenX > -w.w && screenX < canvas.width && screenY > -w.h && screenY < canvas.height) {
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.roundRect(screenX, screenY, w.w, w.h, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Wall details
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(screenX + 5, screenY + 5, w.w - 10, w.h - 10, 5);
+    ctx.fill();
+    }
+    });
+    // Draw destructibles
+    destructibles.forEach(d => {
+    if (!d.markedForDeletion) d.draw();
+    });
+    destructibles = destructibles.filter(d => !d.markedForDeletion);
+    // Draw mines
+    mines.forEach(m => m.update(dt));
+    mines.forEach(m => m.draw());
+    // Draw powerups
+    powerups.forEach((p, i) => {
+    p.update();
+    p.draw();
+    // Collection with magnet
+    let pickupRange = player.radius + p.radius;
+    if (playerStats.magnetRange > 0 || activePowerups.magnet > Date.now()) pickupRange = Math.max(pickupRange, playerStats.magnetRange || 200);
+    if (dist(p.x, p.y, player.x, player.y) < pickupRange) {
+    playSound('pickup');
+    const now = Date.now();
+    const duration = p.type === 'health' ? 0 : 12000;
+    if (activePowerups[p.type] !== undefined && p.type !== 'health') {
+    if (activePowerups[p.type] !== Infinity) {
+    activePowerups[p.type] = now + duration;
+    }
+    } else if (p.type === 'health') {
+    player.hp = Math.min(playerStats.maxHp, player.hp + 40);
+    damageNumbers.push(new DamageNumber(player.x, player.y - 30, 40, '#22c55e'));
+    } else {
+    activePowerups[p.type] = now + duration;
+    }
+    powerups.splice(i, 1);
+    updateHUD();
+    }
+    });
+    // Draw capture points
+    if (currentGameMode === 'capture') {
+    capturePoints.forEach(point => {
+    const screenPos = worldToScreen(point.x, point.y);
+    ctx.save();
+    ctx.translate(screenPos.x, screenPos.y);
+    ctx.beginPath();
+    ctx.arc(0, 0, 40, 0, Math.PI * 2);
+    ctx.strokeStyle = point.capturedBy === 'player' ? '#22c55e' : point.capturedBy === 'enemy' ? '#ef4444' : '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Progress bar
+    const barWidth = 60;
+    const barHeight = 8;
+    const barX = -barWidth/2;
+    const barY = -50;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(barX, barY, barWidth, barHeight);
+    ctx.fillStyle = point.capturedBy === 'player' ? '#22c55e' : point.capturedBy === 'enemy' ? '#ef4444' : '#ffffff';
+    ctx.fillRect(barX, barY, barWidth * (point.captureProgress / point.captureRequired), barHeight);
+    ctx.restore();
+    });
+    }
+    // Draw flags
+    if (currentGameMode === 'flag') {
+    // Player flag (green finish flag)
+    const playerFlagPos = worldToScreen(flags.player.x, flags.player.y);
+    ctx.save();
+    ctx.translate(playerFlagPos.x, playerFlagPos.y);
+    ctx.font = '24px Arial';
+    ctx.fillStyle = flags.player.captured ? '#6b7280' : '#22c55e'; // gray if taken
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🏁', 0, 0);
+    ctx.restore();
+
+    // Enemy flag (black pirate flag)
+    const enemyFlagPos = worldToScreen(flags.enemy.x, flags.enemy.y);
+    ctx.save();
+    ctx.translate(enemyFlagPos.x, enemyFlagPos.y);
+    ctx.font = '24px Arial';
+    ctx.fillStyle = flags.enemy.captured ? '#6b7280' : '#ef4444';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🏴', 0, 0);
+    ctx.restore();
+    }
+    // Player
+    player.update(dt);
+    player.draw();
+    if (mouse.down) player.shoot();
+    // Shield visual
+    const now = Date.now();
+    if (activePowerups.shield > now || activePowerups.shield === Infinity) {
+    const pos = worldToScreen(player.x, player.y);
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 40, 0, Math.PI * 2);
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.4 + Math.sin(time * 0.01) * 0.2;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    }
+    // Speed boost visual
+    if (activePowerups.speedBoost > now) {
+    const pos = worldToScreen(player.x, player.y);
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 30 + Math.sin(time * 0.02) * 5, 0, Math.PI * 2);
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.3;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    }
+    // Enemies
+    enemies.forEach((e, i) => {
+    e.update(dt);
+    e.draw();
+    });
+    // Bullets
+    bullets.forEach((b, i) => {
+    b.update(dt);
+    b.draw();
+    if (b.owner === player) {
+    enemies.forEach((e, ei) => {
+    if (dist(b.x, b.y, e.x, e.y) < e.radius) {
+    e.hp -= b.damage;
+    damageNumbers.push(new DamageNumber(e.x, e.y - e.radius - 10, b.damage, '#fbbf24'));
+    b.life = 0;
+    createExplosion(b.x, b.y, '#f59e0b', 8);
+    playSound('hit', 0.3);
+    if (e.hp <= 0) {
+    // Credit rewards - increased for advanced enemies
+    let creditReward = 0;
+    switch(e.type) {
+    case 'scout': creditReward = 50; break;
+    case 'heavy': creditReward = 100; break;
+    case 'sniper': creditReward = 120; break;
+    case 'turret': creditReward = 80; break;
+    case 'spawner': creditReward = 150; break;
+    case 'destroyer': creditReward = 130; break;
+    case 'engineer': creditReward = 140; break; // New enemy type
+    case 'boss': creditReward = 5000; break;
+    default: creditReward = 200; break;
+    }
+    // Bonus credits for higher levels
+    creditReward = Math.floor(creditReward * (1 + level * 0.1));
+    addCredits(creditReward);
+    createExplosion(e.x, e.y, e.type === 'boss' ? '#f97316' : '#ef4444', e.type === 'boss' ? 60 : 25);
+    enemies.splice(ei, 1);
+    totalScore += e.type === 'boss' ? 10000 : e.type === 'heavy' ? 300 : e.type === 'sniper' ? 250 : e.type === 'spawner' ? 400 : e.type === 'scout' ? 150 : e.type === 'turret' ? 200 : e.type === 'destroyer' ? 180 : e.type === 'engineer' ? 220 : 200;
+    // Level-based score bonus
+    totalScore = Math.floor(totalScore * (1 + level * 0.05));
+    enemiesKilled++;
+    totalKills++;
+    addXP(e.type === 'boss' ? 1500 : 100);
+    // Drop powerups
+    const dropChance = e.type === 'boss' ? 1 : e.type === 'heavy' ? 0.5 : 0.25;
+    if (Math.random() < dropChance) {
+    const count = e.type === 'boss' ? 3 : 1;
+    for(let j = 0; j < count; j++) {
+    spawnPowerup(e.x + randomRange(-30, 30), e.y + randomRange(-30, 30));
+    }
+    }
+    // Spawn new enemy
+    if (enemiesKilled < targetKills && enemies.filter(e => e.type !== 'boss').length < 5 + level) {
+    setTimeout(spawnEnemy, 1500);
+    }
+    updateHUD();
+    }
+    }
+    });
+    } else {
+    if (dist(b.x, b.y, player.x, player.y) < player.radius) {
+    b.life = 0;
+    if (activePowerups.shield < now && activePowerups.shield !== Infinity) {
+    player.hp -= b.damage;
+    damageNumbers.push(new DamageNumber(player.x, player.y - 30, b.damage, '#ef4444'));
+    shakeAmount = 12;
+    const overlay = document.getElementById('damage-overlay');
+    overlay.style.opacity = 1;
+    setTimeout(() => overlay.style.opacity = 0, 120);
+    playSound('hit', 0.6);
+    if (player.hp <= 0) gameOver();
+    updateHUD();
+    } else {
+    playSound('shield_hit');
+    createExplosion(b.x, b.y, '#3b82f6', 8);
+    }
+    }
+    }
+    if (b.life <= 0) bullets.splice(i, 1);
+    });
+    // Particles
+    particles.forEach((p, i) => {
+    p.update(dt);
+    p.draw();
+    if (p.life <= 0) particles.splice(i, 1);
+    });
+    // Damage numbers
+    damageNumbers.forEach((d, i) => {
+    d.update();
+    d.draw();
+    if (d.life <= 0) damageNumbers.splice(i, 1);
+    });
+    ctx.restore();
+    // Capture mode logic
+    if (currentGameMode === 'capture') {
+    capturePoints.forEach(point => {
+    // Reset progress if enemies nearby
+    const enemiesNear = enemies.some(e => dist(e.x, e.y, point.x, point.y) < 100);
+    const playerNear = dist(player.x, player.y, point.x, point.y) < 80;
+
+    if (playerNear && !enemiesNear) {
+    // Player captures
+    if (point.capturedBy !== 'player') {
+    point.captureProgress += dt;
+    if (point.captureProgress >= point.captureRequired) {
+    point.capturedBy = 'player';
+    point.captureProgress = point.captureRequired;
+    addCredits(300);
+    createExplosion(point.x, point.y, '#22c55e', 15);
+    }
+    }
+    } else if (enemiesNear && !playerNear) {
+    // Enemies capture
+    if (point.capturedBy !== 'enemy') {
+    point.captureProgress -= dt;
+    if (point.captureProgress <= 0) {
+    point.capturedBy = 'enemy';
+    point.captureProgress = 0;
+    createExplosion(point.x, point.y, '#ef4444', 15);
+    }
+    }
+    } else {
+    // Neutral zone — slow decay toward neutral
+    if (point.capturedBy === 'player' && point.captureProgress > point.captureRequired * 0.5) {
+    point.captureProgress -= dt * 0.5;
+    } else if (point.capturedBy === 'enemy' && point.captureProgress < point.captureRequired * 0.5) {
+    point.captureProgress += dt * 0.5;
+    }
+    }
+
+    // Clamp progress
+    point.captureProgress = Math.max(0, Math.min(point.captureRequired, point.captureProgress));
+    });
+    }
+    // Flag mode logic - UPDATED WITH ENEMY AI AND FLAG RETURN + ENEMY FLAG LOGIC
+    if (currentGameMode === 'flag') {
+    // --- PLAYER ACTIONS ---
+    // Pick up enemy flag if not captured and near it
+    if (!flags.enemy.captured && dist(player.x, player.y, flags.enemy.x, flags.enemy.y) < player.radius + 20) {
+    flags.enemy.captured = true;
+    flags.enemy.capturedBy = 'player';
+    playerHasFlag = true;
+    addCredits(200); // small reward for pickup
+    }
+    // Return enemy flag to base - only if our flag is at base
+    if (playerHasFlag && dist(player.x, player.y, flags.player.baseX, flags.player.baseY) < player.radius + 30) {
+    if (!flags.player.captured) {
+    addCredits(1000);
+    totalScore += 5000;
+    flags.enemy.captured = false;
+    flags.enemy.capturedBy = null;
+    flags.enemy.x = flags.enemy.baseX;
+    flags.enemy.y = flags.enemy.baseY;
+    playerHasFlag = false;
+    } else {
+    // Show warning that player needs to return their own flag first
+    document.getElementById('flag-warning').style.display = 'block';
+    setTimeout(() => {
+    document.getElementById('flag-warning').style.display = 'none';
+    }, 2000);
+    playSound('hit');
+    }
+    }
+    // Carry enemy flag
+    if (playerHasFlag) {
+    flags.enemy.x = player.x;
+    flags.enemy.y = player.y;
+    }
+    // --- ENEMY AI FLAG LOGIC ---
+    enemies.forEach(enemy => {
+    // Enemy tries to pick up player flag
+    if (!flags.player.captured && dist(enemy.x, enemy.y, flags.player.x, flags.player.y) < enemy.radius + 20) {
+    flags.player.captured = true;
+    flags.player.capturedBy = enemy;
+    }
+    // Enemy carries player flag
+    if (flags.player.capturedBy === enemy) {
+    flags.player.x = enemy.x;
+    flags.player.y = enemy.y;
+    // Enemy returns flag to its base
+    if (dist(enemy.x, enemy.y, flags.enemy.baseX, flags.enemy.baseY) < enemy.radius + 30) {
+    // Player loses credits/score on enemy success
+    addCredits(-200); // optional penalty
+    updateHUD();
+    flags.player.captured = false;
+    flags.player.capturedBy = null;
+    flags.player.x = flags.player.baseX;
+    flags.player.y = flags.player.baseY;
+    }
+    }
+    });
+    // --- FLAG RETURN ON KILL ---
+    // If an enemy carrying the flag is killed, return it
+    if (flags.player.capturedBy && !enemies.includes(flags.player.capturedBy)) {
+    flags.player.captured = false;
+    flags.player.capturedBy = null;
+    flags.player.x = flags.player.baseX;
+    flags.player.y = flags.player.baseY;
+    playSound('pickup');
+    }
+    // Respawn timers (optional visual feedback)
+    flagRespawnTimers.player = 0;
+    flagRespawnTimers.enemy = 0;
+    }
+    // Update UI
+    updateBossUI();
+    updateHUD();
+    drawMinimap();
+    animationId = requestAnimationFrame(gameLoop);
+    }
+    /**
+    * INPUTS
+    */
+    window.addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (e.key === 'Shift') e.preventDefault();
+    // Handle mine placement with 'E' key
+    if (e.key.toLowerCase() === 'e') {
+    placeMine();
+    }
+    });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+    window.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+    });
+    window.addEventListener('mousedown', () => { mouse.down = true; });
+    window.addEventListener('mouseup', () => { mouse.down = false; });
+    window.addEventListener('resize', resize);
+    // Initialize game state
+    resize();
+    loadCredits();
+</script>
+</body>
+</html>
